@@ -61,7 +61,7 @@ final class JsonFlattener {
             JsonNode value = field.getValue();
             if (value.isObject() && depth < MAX_NESTING) {
                 flatten(key, value, out, depth + 1);
-            } else if (value.isContainerNode()) {
+            } else if (value.isObject() || value.isArray()) {
                 out.put(key, value.toString());
             } else {
                 out.set(key, value);

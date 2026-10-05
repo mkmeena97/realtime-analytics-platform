@@ -11,8 +11,9 @@ node_modules/
 frontend/dist/
 frontend/coverage/
 
-# Uploaded data and Parquet files (Phase 1 onward)
-storage/
+# Uploaded data and Parquet files written by services run locally
+/storage/
+services/*/storage/
 *.parquet
 
 # IDEs and OS
