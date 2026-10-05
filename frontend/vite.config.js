@@ -2,18 +2,21 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
+// In development the browser talks only to Vite (http://localhost:5173). Vite forwards the API,
+// login and logout paths to the API Gateway, so the session cookie stays on one origin.
+// The Host header is kept, so the gateway builds login redirects for localhost:5173.
+const gateway = { target: 'http://localhost:8080', changeOrigin: false, xfwd: true }
+
 export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
-    // In development the browser calls /api/... and Vite forwards it to Spring Boot,
-    // so the frontend and backend share one origin.
+    strictPort: true,
     proxy: {
-      '/api': {
-        target: 'http://localhost:8080',
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, ''),
-      },
+      '/api': gateway,
+      '/oauth2': gateway,
+      '/login/oauth2': gateway,
+      '/logout': gateway,
     },
   },
   test: {

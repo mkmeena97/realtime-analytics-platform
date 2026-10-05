@@ -1,18 +1,23 @@
-import { Navigate, Outlet, useLocation } from 'react-router-dom'
-import { Box, CircularProgress } from '@mui/material'
+import { Outlet } from 'react-router-dom'
+import { Alert, Box, CircularProgress } from '@mui/material'
 import { useAuth } from './AuthContext.jsx'
 
 export default function ProtectedRoute() {
-  const { user, loading } = useAuth()
-  const location = useLocation()
+  const { user, error } = useAuth()
 
-  if (loading) {
+  if (error) {
     return (
-      <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '100vh' }}>
-        <CircularProgress />
+      <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '100vh', px: 2 }}>
+        <Alert severity="error">The service is not reachable right now. Please try again shortly.</Alert>
       </Box>
     )
   }
-  if (!user) return <Navigate to="/login" replace state={{ from: location }} />
+  if (!user) {
+    return (
+      <Box sx={{ display: 'grid', placeItems: 'center', minHeight: '100vh' }}>
+        <CircularProgress aria-label="Loading" />
+      </Box>
+    )
+  }
   return <Outlet />
 }

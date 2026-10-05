@@ -1,0 +1,78 @@
+# Architecture
+
+## Overview
+
+```
+Browser ──► Frontend (React, served by Vite in dev / Nginx in Docker)
+              │  same origin: /api, /oauth2, /login/oauth2, /logout
+              ▼
+          API Gateway ──────────► Keycloak (login, users, roles, SSO, MFA)
+          (Spring Cloud Gateway,     ▲
+           backend-for-frontend)     │ public keys (JWKS)
+              │  Bearer access token │
+              ▼                      │
+          Internal services ─────────┘   each verifies every token
+          (datasource-service, ...)
+              │            │
+         PostgreSQL     Kafka  ◄── events between services
+       (one DB each)    Redis  ◄── cache, gateway sessions, rate limits
+```
+
+## Components
+
+| Component | Port (local) | Status | Responsibility |
+|---|---|---|---|
+| Keycloak | 8180 | Ready | Users, login, password policy, brute-force lockout, roles; later SSO, MFA, organizations |
+| api-gateway | 8080 | Ready | Login flow, session cookie, CSRF, token relay, routing, rate limiting, `/api/me` |
+| datasource-service | 8081 | Started | Data source definitions; uploads, API connections and Parquet conversion next |
+| sync-service | — | Phase 2 | Scheduled API refresh, change detection, publishes `datasource.changed` |
+| analytics-service | — | Phase 1 | DuckDB queries, aggregations, chart data, Redis cache |
+| dashboard-service | — | Phase 1–2 | Charts, dashboards, layouts, sharing |
+| alert-service | — | Phase 3 | Alert rules, metric history, notifications, scheduled reports |
+| realtime-service | — | Phase 2 | WebSocket push to open dashboards |
+| PostgreSQL | 5432 | Ready | One database and one login per service |
+| Redis | 6379 | Ready | Gateway sessions and rate limits now; data cache from Phase 2 |
+| Kafka | 9092 | Ready | Event bus between services |
+| Grafana (otel-lgtm) | 3001 | Ready | Traces, metrics and logs from every service |
+
+Services are added in the phase that first needs them.
+
+## Security model
+
+1. **Login.** The browser is sent to Keycloak by the gateway (authorization-code flow with PKCE).
+   Keycloak enforces the password policy (12+ characters, history) and locks accounts after 5 failed attempts.
+2. **Session.** The gateway keeps the access and refresh tokens in its Redis-backed session. The browser
+   only gets `ANALYTICS_SESSION`, an httpOnly, SameSite=Lax cookie (Secure over HTTPS). Scripts in the page
+   can never read a token, so an XSS bug cannot steal one.
+3. **CSRF.** Because a cookie authenticates the browser, every POST/PUT/DELETE must echo the `XSRF-TOKEN`
+   cookie in the `X-XSRF-TOKEN` header.
+4. **Token relay.** For each API call, the gateway attaches the user's access token (5-minute lifetime,
+   refreshed automatically; refresh tokens rotate and cannot be reused). The browser's cookies are stripped.
+5. **Every service verifies every token**: signature (RS256, keys from Keycloak), issuer, expiry and
+   audience `analytics-api`. Services never trust the network or the gateway alone.
+6. **Authorization.** The `roles` claim becomes `ROLE_ADMIN`, `ROLE_ANALYST`, `ROLE_VIEWER`. Data is
+   always filtered by the owner's Keycloak id; another user's record answers 404, the same as a missing one.
+7. **Logout** ends the gateway session and the Keycloak SSO session, which revokes the refresh tokens.
+8. **Rate limiting** at the gateway: 20 requests per second per user (burst 40), counted in Redis.
+9. **Isolation.** Each service has its own database login and cannot read other services' tables.
+   Health and metrics run on separate management ports that the gateway does not route.
+
+## Adding a new service
+
+1. Copy `services/datasource-service` as a starting point and rename the package and `artifactId`.
+2. Add the module to `services/pom.xml` and its pom to `services/Dockerfile`.
+3. Depend on `platform-common`: resource-server security and error handling come with it.
+4. Give it its own database: add a `create_db` line to `infra/postgres/init-databases.sh` and a password to `.env.example`.
+5. Add a route in `services/api-gateway/src/main/resources/application.yml` with `TokenRelay` and the rate limiter.
+6. Add the service to `docker-compose.yml` under the `app` profile.
+
+## Before going live
+
+These are deployment settings, not code changes:
+
+- Serve everything over HTTPS and set `SESSION_COOKIE_SECURE=true`.
+- Run Keycloak with `start` (production mode) and its own hostname; add the production redirect URLs to the realm.
+- Turn on Kafka authentication and TLS (SASL_SSL) and Redis TLS.
+- Keep secrets in a secrets manager, not in `.env`.
+- Set `TRACING_SAMPLING_PROBABILITY` to about 0.1 and send telemetry to a managed backend.
+- Update the frontend Content-Security-Policy `form-action` to the production Keycloak address.

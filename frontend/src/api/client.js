@@ -1,36 +1,48 @@
 import axios from 'axios'
 
-// The token is kept in sessionStorage: it is cleared when the tab closes and is not sent
-// automatically like a cookie. Moving to an httpOnly cookie is a later hardening step.
-const TOKEN_KEY = 'auth_token'
-
-export const tokenStore = {
-  get: () => sessionStorage.getItem(TOKEN_KEY),
-  set: (token) => sessionStorage.setItem(TOKEN_KEY, token),
-  clear: () => sessionStorage.removeItem(TOKEN_KEY),
-}
-
+// Authentication is a session cookie set by the API Gateway. It is httpOnly, so this code never
+// sees a token. For POST/PUT/DELETE, axios copies the XSRF-TOKEN cookie into the X-XSRF-TOKEN
+// header automatically (same-origin requests), which the gateway checks.
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || '/api',
+  baseURL: '/api',
   timeout: 15000,
+  xsrfCookieName: 'XSRF-TOKEN',
+  xsrfHeaderName: 'X-XSRF-TOKEN',
 })
 
-api.interceptors.request.use((config) => {
-  const token = tokenStore.get()
-  if (token) config.headers.Authorization = `Bearer ${token}`
-  return config
-})
+export const LOGIN_URL = '/oauth2/authorization/keycloak'
+
+export function startLogin() {
+  window.location.assign(LOGIN_URL)
+}
 
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    const isLoginCall = error.config?.url?.endsWith('/auth/login')
-    if (error.response?.status === 401 && !isLoginCall) {
-      tokenStore.clear()
-      if (window.location.pathname !== '/login') window.location.assign('/login')
-    }
+    // Session expired or missing: start a fresh login through the gateway.
+    if (error.response?.status === 401) startLogin()
     return Promise.reject(error)
   },
 )
+
+/** Logout is a real form POST, so the gateway can redirect the browser to Keycloak's logout page. */
+export function logout() {
+  const csrf = document.cookie
+    .split('; ')
+    .find((row) => row.startsWith('XSRF-TOKEN='))
+    ?.split('=')[1]
+  const form = document.createElement('form')
+  form.method = 'POST'
+  form.action = '/logout'
+  if (csrf) {
+    const input = document.createElement('input')
+    input.type = 'hidden'
+    input.name = '_csrf'
+    input.value = decodeURIComponent(csrf)
+    form.appendChild(input)
+  }
+  document.body.appendChild(form)
+  form.submit()
+}
 
 export default api

@@ -1,34 +1,25 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import api, { tokenStore } from '../api/client.js'
+import { createContext, useContext, useEffect, useMemo, useState } from 'react'
+import api from '../api/client.js'
 
 const AuthContext = createContext(null)
 
+/**
+ * Loads the signed-in user from the gateway. If there is no session, the API client's 401
+ * handler sends the browser to Keycloak, so the app never shows its own login form.
+ */
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null)
-  const [loading, setLoading] = useState(Boolean(tokenStore.get()))
+  const [error, setError] = useState(false)
 
-  // On page load, restore the session if a token is already stored.
   useEffect(() => {
-    if (!tokenStore.get()) return
-    api.get('/auth/me')
+    api.get('/me')
       .then((res) => setUser(res.data))
-      .catch(() => tokenStore.clear())
-      .finally(() => setLoading(false))
+      .catch((err) => {
+        if (err.response?.status !== 401) setError(true)
+      })
   }, [])
 
-  const login = useCallback(async (email, password) => {
-    const { data } = await api.post('/auth/login', { email, password })
-    tokenStore.set(data.token)
-    setUser(data.user)
-    return data.user
-  }, [])
-
-  const logout = useCallback(() => {
-    tokenStore.clear()
-    setUser(null)
-  }, [])
-
-  const value = useMemo(() => ({ user, loading, login, logout }), [user, loading, login, logout])
+  const value = useMemo(() => ({ user, error, loading: !user && !error }), [user, error])
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }
 

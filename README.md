@@ -1,68 +1,71 @@
 # Real-Time Analytics Platform
 
-A self-service analytics dashboard platform: connect files or APIs, build charts, and watch dashboards update live.
-See [docs/roadmap.md](docs/roadmap.md) for the phased plan.
+A self-service analytics platform: connect files or APIs, build charts, and watch dashboards update live.
+
+- [docs/architecture.md](docs/architecture.md): services, security model, how to add a service
+- [docs/roadmap.md](docs/roadmap.md): phased plan
 
 ## Stack
 
 | Part | Technology |
 |---|---|
-| Backend | Java 25, Spring Boot 4.1, Spring Security + JWT, Spring Data JPA, Flyway, Actuator |
-| Frontend | React 19, Vite, Material UI, React Router, Axios |
-| Database | PostgreSQL 17 in Docker (configuration only, per the plan) |
-| Cache | Redis 7 in Docker (used from Phase 2) |
-| CI | GitHub Actions |
+| Services | Java 25, Spring Boot 4.1, Spring Cloud Gateway, Spring Security (OAuth2), Spring Data JPA, Flyway |
+| Identity | Keycloak 26 (OIDC, PKCE, RS256 tokens) |
+| Frontend | React 19, Vite, Material UI |
+| Data | PostgreSQL 17 (one database per service), Redis 7, Kafka 4 |
+| Observability | OpenTelemetry, Grafana (Tempo, Prometheus, Loki) |
+| CI | GitHub Actions, Testcontainers |
 
 ## Repository layout
 
 ```
-backend/              Spring Boot API
-frontend/             React + Vite app
-docker-compose.yml    PostgreSQL, Redis, and optional app containers
-.env.example          Template for local secrets (copy to .env)
-.github/workflows/    CI pipeline
-docs/                 Roadmap and planning notes
+services/
+  pom.xml                 Parent build for all services
+  platform-common/        Shared security and error handling
+  api-gateway/            Login, session cookie, routing, rate limits
+  datasource-service/     Data sources (first business service)
+  Dockerfile              One image recipe for every service
+frontend/                 React app
+infra/
+  keycloak/               Realm: roles, client, password and lockout policy
+  postgres/               Creates one database per service
+docker-compose.yml        Local environment
+.env.example              Template for local secrets (copy to .env)
 ```
 
 ## Prerequisites
 
-- JDK 25 (for example Eclipse Temurin 25)
-- Maven 3.9+
-- Node.js 22+
-- Docker Desktop (or Docker Engine with the Compose plugin)
+- JDK 25, Maven 3.9+, Node.js 22, Git
+- Docker Desktop with at least 6 GB of memory assigned
 
-## First-time setup
+## Local setup
 
-1. **Create your local secrets file**
+1. **Create `.env`** from the template and replace every `change-me`:
 
    ```bash
    cp .env.example .env
    ```
 
-   Open `.env` and replace every `change-me` value. Generate the JWT key with:
+   Generate the gateway client secret with `openssl rand -hex 32`.
+   Set `ANALYTICS_ADMIN_EMAIL` to your email; that becomes your first Admin login.
 
-   ```bash
-   openssl rand -base64 48
-   ```
-
-2. **Start PostgreSQL and Redis**
+2. **Start the infrastructure** (PostgreSQL, Redis, Kafka, Keycloak, Grafana):
 
    ```bash
    docker compose up -d
-   docker compose ps        # both should show "healthy"
+   docker compose ps          # wait until keycloak shows "healthy" (about a minute the first time)
    ```
 
-3. **Run the backend** (port 8080)
+3. **Start the services**, each in its own terminal:
 
    ```bash
-   cd backend
-   mvn spring-boot:run
+   cd services
+   mvn install -DskipTests                      # once, builds platform-common
+   mvn -pl api-gateway spring-boot:run
+   mvn -pl datasource-service spring-boot:run
    ```
 
-   Flyway creates the tables on first start, and the first Admin account is created from
-   `ADMIN_EMAIL` and `ADMIN_PASSWORD`. Check it is up: <http://localhost:8080/actuator/health>.
-
-4. **Run the frontend** (port 5173)
+4. **Start the frontend:**
 
    ```bash
    cd frontend
@@ -70,40 +73,44 @@ docs/                 Roadmap and planning notes
    npm run dev
    ```
 
-   Open <http://localhost:5173> and sign in with the Admin account from `.env`.
+5. **Open <http://localhost:5173>.** You are sent to the Keycloak sign-in page. Use `ANALYTICS_ADMIN_EMAIL`
+   and `ANALYTICS_ADMIN_PASSWORD`; Keycloak then asks you to choose your own password (12+ characters).
 
-### Run everything in Docker instead
+### Run everything in Docker
 
 ```bash
 docker compose --profile app up -d --build
 ```
 
-The app is then at <http://localhost:3000>.
+Then open <http://localhost:3000>.
+
+### Useful addresses
+
+| What | Address |
+|---|---|
+| App (dev) | <http://localhost:5173> |
+| Keycloak admin console | <http://localhost:8180/admin> (`KEYCLOAK_ADMIN_USERNAME` / `KEYCLOAK_ADMIN_PASSWORD`) |
+| Grafana (traces, metrics, logs) | <http://localhost:3001> (`GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`) |
+
+### Starting over
+
+`docker compose down -v` deletes all local data, including Keycloak users. The databases and the
+Keycloak realm are created again on the next `docker compose up -d`.
 
 ## Tests
 
 ```bash
-cd backend  && mvn verify
+cd services && mvn verify        # needs Docker running: integration tests use real PostgreSQL
 cd frontend && npx vitest run
 ```
 
-## Security in place from day one
+## API
 
-- Passwords stored only as BCrypt hashes (cost 12)
-- Stateless JWT authentication; the signing key must be at least 256 bits and has no default
-- Every endpoint requires a token except `POST /auth/login` and `GET /actuator/health`
-- Login errors never reveal whether an email exists
-- CORS limited to the origins in `CORS_ALLOWED_ORIGINS`
-- Error responses never include stack traces; Actuator exposes health only, without details
-- No default credentials: the first Admin comes from `.env`, which is git-ignored
-- PostgreSQL and Redis ports bound to `127.0.0.1` only; Redis requires a password
-- Containers run as non-root (backend) and send security headers (both)
-- Database schema changed only through versioned Flyway migrations
+All paths go through the gateway and need a signed-in session.
 
-## API so far
-
-| Method | Path | Auth | Purpose |
-|---|---|---|---|
-| POST | `/auth/login` | No | Returns a JWT and the user |
-| GET | `/auth/me` | Yes | Returns the signed-in user |
-| GET | `/actuator/health` | No | Health check |
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/me` | The signed-in user and roles |
+| GET | `/api/datasources` | Your data sources |
+| GET | `/api/datasources/{id}` | One data source |
+| POST | `/logout` | Sign out of the app and Keycloak |

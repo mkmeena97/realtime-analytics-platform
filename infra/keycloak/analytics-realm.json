@@ -1,0 +1,114 @@
+{
+  "realm": "analytics",
+  "displayName": "Analytics Platform",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "verifyEmail": false,
+  "rememberMe": false,
+  "editUsernameAllowed": false,
+
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "maxDeltaTimeSeconds": 43200,
+  "minimumQuickLoginWaitSeconds": 60,
+  "quickLoginCheckMilliSeconds": 1000,
+
+  "passwordPolicy": "length(12) and notUsername and notEmail and passwordHistory(3)",
+
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+
+  "roles": {
+    "realm": [
+      { "name": "ADMIN", "description": "Manages users, sources, dashboards and settings" },
+      { "name": "ANALYST", "description": "Creates sources, charts, dashboards and alerts" },
+      { "name": "VIEWER", "description": "Views shared dashboards" },
+      {
+        "name": "default-roles-analytics",
+        "description": "Roles every new user receives",
+        "composite": true,
+        "composites": { "realm": ["VIEWER"] }
+      }
+    ]
+  },
+  "defaultRole": { "name": "default-roles-analytics" },
+
+  "clients": [
+    {
+      "clientId": "analytics-gateway",
+      "name": "Analytics API Gateway",
+      "description": "Backend-for-frontend. Tokens stay on the server; the browser only gets a session cookie.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KEYCLOAK_GATEWAY_CLIENT_SECRET}",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "redirectUris": [
+        "http://localhost:5173/login/oauth2/code/keycloak",
+        "http://localhost:3000/login/oauth2/code/keycloak"
+      ],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:5173/##http://localhost:3000/"
+      },
+      "protocolMappers": [
+        {
+          "name": "analytics-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "analytics-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+
+  "users": [
+    {
+      "username": "${ANALYTICS_ADMIN_EMAIL}",
+      "email": "${ANALYTICS_ADMIN_EMAIL}",
+      "firstName": "${ANALYTICS_ADMIN_FIRST_NAME:Admin}",
+      "lastName": "${ANALYTICS_ADMIN_LAST_NAME:User}",
+      "emailVerified": true,
+      "enabled": true,
+      "credentials": [
+        { "type": "password", "value": "${ANALYTICS_ADMIN_PASSWORD}", "temporary": true }
+      ],
+      "realmRoles": ["ADMIN", "default-roles-analytics"]
+    }
+  ]
+}
