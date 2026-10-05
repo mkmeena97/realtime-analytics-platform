@@ -23,8 +23,11 @@ class ResourceServerSecurityTest {
     @Test
     void rolesClaimBecomesSpringRoles() {
         var authentication = new ResourceServerSecurityAutoConfiguration().jwtAuthenticationConverter().convert(jwt);
+        // Spring Security 7 also adds a FACTOR_BEARER authority recording how the user authenticated.
         assertThat(authentication.getAuthorities()).extracting(GrantedAuthority::getAuthority)
-                .containsExactlyInAnyOrder("ROLE_ANALYST", "ROLE_VIEWER");
+                .contains("ROLE_ANALYST", "ROLE_VIEWER")
+                .doesNotContain("ROLE_ADMIN")
+                .allMatch(a -> a.startsWith("ROLE_") || a.startsWith("FACTOR_"));
     }
 
     @Test
