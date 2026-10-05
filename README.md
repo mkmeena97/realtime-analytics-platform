@@ -39,6 +39,18 @@ docker-compose.yml        Local environment
 - Node.js 22.12 or newer (Vite does not run on Node 20.18 or older)
 - Docker Desktop with at least 6 GB of memory assigned
 
+## Quick start on Windows
+
+After the one-time setup below (prerequisites and `.env`), three scripts in the project root do the rest:
+
+| Script | What it does |
+|---|---|
+| `dev-start.bat` | Checks prerequisites, starts Docker services, waits for Keycloak, builds, starts the gateway, the data source service and the frontend in their own windows, then opens the app |
+| `dev-start.bat nobuild` | Same, without rebuilding the Java services |
+| `dev-stop.bat` | Closes the service windows and stops the Docker containers (data is kept) |
+| `dev-stop.bat clean` | Same, and deletes all local data after you type DELETE |
+| `run-tests.bat` | Runs every service and frontend test, as CI does (`services` or `frontend` to run one part) |
+
 ## Local setup
 
 1. **Create `.env`** from the template and replace every `change-me`:
