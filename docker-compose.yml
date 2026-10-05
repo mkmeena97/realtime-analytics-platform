@@ -21,7 +21,7 @@ services:
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
       DATASOURCE_DB_PASSWORD: ${DATASOURCE_DB_PASSWORD:?Set DATASOURCE_DB_PASSWORD in .env}
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5440}:5432"   # port on your computer; inside Docker it is always 5432
     volumes:
       - postgres-data:/var/lib/postgresql/data
       - ./infra/postgres/init-databases.sh:/docker-entrypoint-initdb.d/10-init-databases.sh:ro
@@ -42,7 +42,7 @@ services:
     environment:
       REDISCLI_AUTH: ${REDIS_PASSWORD}
     ports:
-      - "127.0.0.1:6379:6379"
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - redis-data:/data
     healthcheck:
@@ -139,8 +139,9 @@ services:
     env_file: .env
     environment:
       REDIS_HOST: redis
+      REDIS_PORT: 6379
       KEYCLOAK_INTERNAL_URL: http://keycloak:8180
-      DATASOURCE_SERVICE_URL: http://datasource-service:8081
+      DATASOURCE_SERVICE_URL: http://datasource-service:8066
       OTLP_ENDPOINT: http://observability:4318
     depends_on:
       redis:
@@ -148,7 +149,7 @@ services:
       keycloak:
         condition: service_healthy
     ports:
-      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:8065:8065"
 
   datasource-service:
     profiles: ["app"]
@@ -160,6 +161,7 @@ services:
     env_file: .env
     environment:
       POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       KEYCLOAK_INTERNAL_URL: http://keycloak:8180
       OTLP_ENDPOINT: http://observability:4318

@@ -23,19 +23,21 @@ Browser ──► Frontend (React, served by Vite in dev / Nginx in Docker)
 | Component | Port (local) | Status | Responsibility |
 |---|---|---|---|
 | Keycloak | 8180 | Ready | Users, login, password policy, brute-force lockout, roles; later SSO, MFA, organizations |
-| api-gateway | 8080 | Ready | Login flow, session cookie, CSRF, token relay, routing, rate limiting, `/api/me` |
-| datasource-service | 8081 | Started | Data source definitions; uploads, API connections and Parquet conversion next |
+| api-gateway | 8065 | Ready | Login flow, session cookie, CSRF, token relay, routing, rate limiting, `/api/me` |
+| datasource-service | 8066 | Started | Data source definitions; uploads, API connections and Parquet conversion next |
 | sync-service | — | Phase 2 | Scheduled API refresh, change detection, publishes `datasource.changed` |
 | analytics-service | — | Phase 1 | DuckDB queries, aggregations, chart data, Redis cache |
 | dashboard-service | — | Phase 1–2 | Charts, dashboards, layouts, sharing |
 | alert-service | — | Phase 3 | Alert rules, metric history, notifications, scheduled reports |
 | realtime-service | — | Phase 2 | WebSocket push to open dashboards |
-| PostgreSQL | 5432 | Ready | One database and one login per service |
+| PostgreSQL | 5440 | Ready | One database and one login per service |
 | Redis | 6379 | Ready | Gateway sessions and rate limits now; data cache from Phase 2 |
 | Kafka | 9092 | Ready | Event bus between services |
 | Grafana (otel-lgtm) | 3001 | Ready | Traces, metrics and logs from every service |
 
-Services are added in the phase that first needs them.
+Services are added in the phase that first needs them. Service ports use 8065–8069 (gateway 8065,
+datasource 8066, then 8067, 8068, 8069 for the next services). Each service's health endpoint runs on a
+separate management port: the service port plus 1000 (9065, 9066, ...).
 
 ## Security model
 

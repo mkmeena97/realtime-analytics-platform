@@ -1,5 +1,5 @@
 server:
-  port: ${GATEWAY_PORT:8080}
+  port: ${GATEWAY_PORT:8065}
   # Trust X-Forwarded-* from the reverse proxy in front (Vite in development, Nginx in Docker),
   # so login redirects use the address the browser sees.
   forward-headers-strategy: framework
@@ -48,7 +48,7 @@ spring:
             - RemoveRequestHeader=Cookie
           routes:
             - id: datasource-service
-              uri: ${DATASOURCE_SERVICE_URL:http://localhost:8081}
+              uri: ${DATASOURCE_SERVICE_URL:http://localhost:8066}
               predicates:
                 - Path=/api/datasources, /api/datasources/**
               filters:
@@ -72,7 +72,7 @@ app:
 
 management:
   server:
-    port: ${GATEWAY_MANAGEMENT_PORT:9080}
+    port: ${GATEWAY_MANAGEMENT_PORT:9065}
   endpoints:
     web:
       exposure:

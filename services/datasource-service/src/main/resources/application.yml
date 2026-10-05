@@ -1,5 +1,5 @@
 server:
-  port: ${DATASOURCE_SERVICE_PORT:8081}
+  port: ${DATASOURCE_SERVICE_PORT:8066}
   error:
     include-stacktrace: never
     include-message: never
@@ -14,7 +14,7 @@ spring:
       - optional:file:../../.env[.properties]
 
   datasource:
-    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/datasource
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5440}/datasource
     username: datasource_svc
     password: ${DATASOURCE_DB_PASSWORD}
   jpa:
@@ -35,7 +35,7 @@ spring:
 
 management:
   server:
-    port: ${DATASOURCE_MANAGEMENT_PORT:9081}
+    port: ${DATASOURCE_MANAGEMENT_PORT:9066}
   endpoints:
     web:
       exposure:
