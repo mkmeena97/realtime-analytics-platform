@@ -1,0 +1,10 @@
+# Keep Unix line endings for files that run inside Linux containers, even on Windows checkouts.
+# (Windows Git otherwise converts them to CRLF, which breaks shell scripts in Docker.)
+* text=auto
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.conf text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.properties text eol=lf
