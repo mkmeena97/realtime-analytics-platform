@@ -35,7 +35,8 @@ docker-compose.yml        Local environment
 
 ## Prerequisites
 
-- JDK 25, Maven 3.9+, Node.js 22, Git
+- JDK 25, Maven 3.9+, Git
+- Node.js 22.12 or newer (Vite does not run on Node 20.18 or older)
 - Docker Desktop with at least 6 GB of memory assigned
 
 ## Local setup
