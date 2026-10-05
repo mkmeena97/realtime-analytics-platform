@@ -14,6 +14,11 @@
     <name>datasource-service</name>
     <description>File uploads, API connections, Parquet conversion and column metadata</description>
 
+    <properties>
+        <duckdb.version>1.4.5.0</duckdb.version>
+        <poi.version>5.4.1</poi.version>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>com.analytics</groupId>
@@ -44,6 +49,24 @@
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
             <scope>runtime</scope>
+        </dependency>
+
+        <!-- Ingestion: DuckDB reads CSV/JSON and writes Parquet; Apache POI reads Excel -->
+        <dependency>
+            <groupId>org.duckdb</groupId>
+            <artifactId>duckdb_jdbc</artifactId>
+            <version>${duckdb.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>${poi.version}</version>
+        </dependency>
+
+        <!-- Events to other services -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-kafka</artifactId>
         </dependency>
 
         <!-- Health, metrics and tracing -->

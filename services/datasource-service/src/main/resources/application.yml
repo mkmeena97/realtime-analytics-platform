@@ -24,6 +24,21 @@ spring:
   flyway:
     locations: classpath:db/migration
 
+  servlet:
+    multipart:
+      max-file-size: ${UPLOAD_MAX_FILE_SIZE:100MB}
+      max-request-size: ${UPLOAD_MAX_FILE_SIZE:100MB}
+      file-size-threshold: 1MB   # larger uploads are buffered on disk, not in memory
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 15000
+        request.timeout.ms: 10000
+
   security:
     oauth2:
       resourceserver:
@@ -57,3 +72,25 @@ management:
     metrics:
       export:
         url: ${OTLP_ENDPOINT:http://localhost:4318}/v1/metrics
+
+app:
+  storage:
+    # Converted Parquet files and kept originals
+    base-dir: ${STORAGE_DIR:./storage/data}
+    # Uploads being converted; cleaned up automatically
+    staging-dir: ${STAGING_DIR:./storage/staging}
+  ingest:
+    max-rows: ${INGEST_MAX_ROWS:5000000}
+    max-columns: ${INGEST_MAX_COLUMNS:1000}
+    max-excel-bytes: ${INGEST_MAX_EXCEL_BYTES:52428800}   # 50 MB
+    duckdb-memory-limit: ${INGEST_DUCKDB_MEMORY:1GB}
+    duckdb-threads: ${INGEST_DUCKDB_THREADS:2}
+    sandbox: true
+    workers: ${INGEST_WORKERS:2}
+    queue-capacity: 50
+  outbox:
+    relay-enabled: true
+    relay-interval-ms: 1000
+  kafka:
+    partitions: 3
+    replicas: ${KAFKA_REPLICATION_FACTOR:1}

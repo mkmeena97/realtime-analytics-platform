@@ -17,7 +17,8 @@ RUN mvn -B -q -pl ${MODULE} -am package -DskipTests \
  && java -Djarmode=tools -jar /build/app.jar extract --layers --launcher --destination /build/extracted
 
 FROM eclipse-temurin:25-jre
-RUN groupadd --system app && useradd --system --gid app --uid 1001 app
+RUN groupadd --system app && useradd --system --gid app --uid 1001 app \
+ && mkdir -p /data/storage && chown -R app:app /data
 WORKDIR /app
 COPY --from=build /build/extracted/dependencies/ ./
 COPY --from=build /build/extracted/spring-boot-loader/ ./

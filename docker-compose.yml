@@ -180,6 +180,10 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       KEYCLOAK_INTERNAL_URL: http://keycloak:8180
       OTLP_ENDPOINT: http://observability:4318
+      STORAGE_DIR: /data/storage/data
+      STAGING_DIR: /data/storage/staging
+    volumes:
+      - datasource-storage:/data/storage
     depends_on:
       db-setup:
         condition: service_completed_successfully
@@ -198,6 +202,7 @@ services:
       - "127.0.0.1:3000:80"
 
 volumes:
+  datasource-storage:
   postgres-data:
   redis-data:
   kafka-data:

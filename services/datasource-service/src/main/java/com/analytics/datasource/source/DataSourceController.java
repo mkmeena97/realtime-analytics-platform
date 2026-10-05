@@ -1,56 +1,132 @@
 package com.analytics.datasource.source;
 
 import com.analytics.common.security.CurrentUser;
-import com.analytics.common.web.NotFoundException;
+import com.analytics.datasource.ingest.IngestionException;
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * Read access to data sources. Users only ever see their own; a source owned by someone else
- * answers 404, exactly like one that does not exist.
- * Upload and API registration endpoints are added in the next roadmap step.
+ * Data sources of the signed-in user. Every lookup is filtered by owner: another user's source
+ * answers 404, exactly like one that does not exist. Viewers can read; Analysts and Admins can
+ * upload, discard originals and delete.
  */
 @RestController
 @RequestMapping("/datasources")
-@Transactional(readOnly = true)
 public class DataSourceController {
 
-    private final DataSourceRepository repository;
+    private static final String CAN_EDIT = "hasAnyRole('ADMIN', 'ANALYST')";
 
-    public DataSourceController(DataSourceRepository repository) {
-        this.repository = repository;
+    private final DataSourceService service;
+
+    public DataSourceController(DataSourceService service) {
+        this.service = service;
     }
 
     @GetMapping
     public List<DataSourceResponse> list(@AuthenticationPrincipal Jwt jwt) {
-        CurrentUser user = CurrentUser.from(jwt);
-        return repository.findAllByOwnerIdOrderByCreatedAtDesc(user.id()).stream()
-                .map(DataSourceResponse::from)
-                .toList();
+        return service.list(CurrentUser.from(jwt).id()).stream().map(DataSourceResponse::summary).toList();
     }
 
     @GetMapping("/{id}")
     public DataSourceResponse get(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) {
-        CurrentUser user = CurrentUser.from(jwt);
-        return repository.findByIdAndOwnerId(id, user.id())
-                .map(DataSourceResponse::from)
-                .orElseThrow(() -> new NotFoundException("Data source not found."));
+        return DataSourceResponse.detail(service.getWithColumns(CurrentUser.from(jwt).id(), id));
+    }
+
+    /**
+     * Uploads a CSV, Excel or JSON file. Responds 202 at once; poll the source until its status is
+     * READY or FAILED.
+     *
+     * @param keepOriginal keep a copy of the uploaded file after conversion (default: discard it)
+     * @param sheet        Excel only: the sheet to read (default: the first sheet)
+     */
+    @PostMapping(path = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    @PreAuthorize(CAN_EDIT)
+    public DataSourceResponse upload(@RequestParam("file") MultipartFile file,
+                                     @RequestParam(name = "name", required = false) String name,
+                                     @RequestParam(name = "keepOriginal", defaultValue = "false") boolean keepOriginal,
+                                     @RequestParam(name = "sheet", required = false) String sheet,
+                                     @AuthenticationPrincipal Jwt jwt) throws IOException {
+        return DataSourceResponse.detail(service.upload(CurrentUser.from(jwt).id(), file, name, keepOriginal, sheet));
+    }
+
+    @GetMapping("/{id}/original")
+    public ResponseEntity<InputStreamResource> downloadOriginal(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt)
+            throws IOException {
+        DataSourceService.Download download = service.openOriginal(CurrentUser.from(jwt).id(), id);
+        return ResponseEntity.ok()
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename(download.filename(), StandardCharsets.UTF_8).build().toString())
+                .header(HttpHeaders.CACHE_CONTROL, "no-store")
+                .body(new InputStreamResource(download.content()));
+    }
+
+    /** Permanently deletes the kept original file; the converted data stays usable. */
+    @DeleteMapping("/{id}/original")
+    @PreAuthorize(CAN_EDIT)
+    public DataSourceResponse discardOriginal(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) throws IOException {
+        return DataSourceResponse.summary(service.discardOriginal(CurrentUser.from(jwt).id(), id));
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize(CAN_EDIT)
+    public void delete(@PathVariable UUID id, @AuthenticationPrincipal Jwt jwt) throws IOException {
+        service.delete(CurrentUser.from(jwt).id(), id);
+    }
+
+    /** Problems with the file itself: shown to the user so they can fix the file. */
+    @ExceptionHandler(IngestionException.class)
+    public ProblemDetail invalidFile(IngestionException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage());
+    }
+
+    public record ColumnResponse(String name, ColumnType type) {
     }
 
     public record DataSourceResponse(UUID id, String name, DataSource.Type type, DataSource.Status status,
+                                     DataSource.FileFormat format, String originalFilename, Long sizeBytes,
+                                     Long rowCount, boolean keepOriginal, boolean originalAvailable,
+                                     String errorMessage, List<ColumnResponse> columns,
                                      Instant createdAt, Instant updatedAt) {
-        static DataSourceResponse from(DataSource source) {
-            return new DataSourceResponse(source.getId(), source.getName(), source.getType(), source.getStatus(),
-                    source.getCreatedAt(), source.getUpdatedAt());
+
+        static DataSourceResponse summary(DataSource s) {
+            return of(s, null);
+        }
+
+        static DataSourceResponse detail(DataSource s) {
+            return of(s, s.getColumns().stream().map(c -> new ColumnResponse(c.getName(), c.getDataType())).toList());
+        }
+
+        private static DataSourceResponse of(DataSource s, List<ColumnResponse> columns) {
+            return new DataSourceResponse(s.getId(), s.getName(), s.getType(), s.getStatus(), s.getFileFormat(),
+                    s.getOriginalFilename(), s.getSizeBytes(), s.getRowCount(), s.isKeepOriginal(),
+                    s.isOriginalAvailable(), s.getErrorMessage(), columns, s.getCreatedAt(), s.getUpdatedAt());
         }
     }
 }
