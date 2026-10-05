@@ -18,18 +18,33 @@ services:
       POSTGRES_USER: ${POSTGRES_SUPERUSER:?Set POSTGRES_SUPERUSER in .env}
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?Set POSTGRES_SUPERUSER_PASSWORD in .env}
       POSTGRES_DB: postgres
-      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
-      DATASOURCE_DB_PASSWORD: ${DATASOURCE_DB_PASSWORD:?Set DATASOURCE_DB_PASSWORD in .env}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5440}:5432"   # port on your computer; inside Docker it is always 5432
     volumes:
       - postgres-data:/var/lib/postgresql/data
-      - ./infra/postgres/init-databases.sh:/docker-entrypoint-initdb.d/10-init-databases.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER}"]
       interval: 5s
       timeout: 5s
       retries: 20
+
+  # Runs once on every `docker compose up`, then exits: creates any missing per-service database and
+  # login, and syncs their passwords with .env. Windows line endings in the script are stripped first.
+  db-setup:
+    image: postgres:17-alpine
+    restart: "no"
+    entrypoint: ["sh", "-c", "tr -d '\\r' < /setup/setup-databases.sh > /tmp/setup.sh && bash /tmp/setup.sh"]
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_SUPERUSER}
+      PGPASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
+      DATASOURCE_DB_PASSWORD: ${DATASOURCE_DB_PASSWORD:?Set DATASOURCE_DB_PASSWORD in .env}
+    volumes:
+      - ./infra/postgres:/setup:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
 
   redis:
     image: redis:7-alpine
@@ -105,8 +120,8 @@ services:
     volumes:
       - ./infra/keycloak:/opt/keycloak/data/import:ro
     depends_on:
-      postgres:
-        condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
       interval: 10s
@@ -166,8 +181,8 @@ services:
       KEYCLOAK_INTERNAL_URL: http://keycloak:8180
       OTLP_ENDPOINT: http://observability:4318
     depends_on:
-      postgres:
-        condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
       kafka:
         condition: service_healthy
       keycloak:

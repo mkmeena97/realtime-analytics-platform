@@ -64,7 +64,8 @@ separate management port: the service port plus 1000 (9065, 9066, ...).
 1. Copy `services/datasource-service` as a starting point and rename the package and `artifactId`.
 2. Add the module to `services/pom.xml` and its pom to `services/Dockerfile`.
 3. Depend on `platform-common`: resource-server security and error handling come with it.
-4. Give it its own database: add a `create_db` line to `infra/postgres/init-databases.sh` and a password to `.env.example`.
+4. Give it its own database: add an `ensure_db` line to `infra/postgres/setup-databases.sh`, its password to
+   `.env.example`, and that password to the `db-setup` service in `docker-compose.yml`.
 5. Add a route in `services/api-gateway/src/main/resources/application.yml` with `TokenRelay` and the rate limiter.
 6. Add the service to `docker-compose.yml` under the `app` profile.
 
