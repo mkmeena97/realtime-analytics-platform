@@ -53,8 +53,10 @@ final class ExcelToCsv {
                     }
                     writeCsvLine(out, values);
                 }
-                if (width < 0) {
-                    throw new IngestionException("The sheet \"" + sheet.getSheetName() + "\" is empty.");
+                if (width < 0 || rows == 0) {
+                    throw new IngestionException("Sheet \"" + sheet.getSheetName() + "\" has no data rows. "
+                            + "Sheets in this file: " + String.join(", ", sheetNames(workbook))
+                            + ". Type the sheet name in the Sheet box and upload again.");
                 }
             }
         } catch (EncryptedDocumentException e) {
@@ -75,12 +77,16 @@ final class ExcelToCsv {
         }
         Sheet sheet = workbook.getSheet(sheetName.strip());
         if (sheet == null) {
-            List<String> names = new ArrayList<>();
-            workbook.forEach(s -> names.add(s.getSheetName()));
             throw new IngestionException("There is no sheet named \"" + sheetName.strip() + "\". Sheets in this file: "
-                    + String.join(", ", names) + ".");
+                    + String.join(", ", sheetNames(workbook)) + ".");
         }
         return sheet;
+    }
+
+    private static List<String> sheetNames(Workbook workbook) {
+        List<String> names = new ArrayList<>();
+        workbook.forEach(s -> names.add(s.getSheetName()));
+        return names;
     }
 
     private static List<String> rowValues(Row row, int width) {

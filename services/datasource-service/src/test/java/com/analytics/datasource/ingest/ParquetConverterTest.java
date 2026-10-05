@@ -142,6 +142,34 @@ class ParquetConverterTest {
     }
 
     @Test
+    void sheetWithoutDataRowsFailsAndListsTheOtherSheets() throws Exception {
+        Path xlsx = workDir.resolve("upload.xlsx");
+        try (XSSFWorkbook workbook = new XSSFWorkbook(); OutputStream out = Files.newOutputStream(xlsx)) {
+            workbook.createSheet("Notes").createRow(0).createCell(0).setCellValue("Data is on sheet Q1");
+            Sheet q1 = workbook.createSheet("Q1");
+            q1.createRow(0).createCell(0).setCellValue("region");
+            q1.createRow(1).createCell(0).setCellValue("North");
+            workbook.write(out);
+        }
+
+        assertThatThrownBy(() -> converter.convert(xlsx, FileFormat.EXCEL, null, workDir, workDir.resolve("data.parquet")))
+                .isInstanceOf(IngestionException.class)
+                .hasMessage("Sheet \"Notes\" has no data rows. Sheets in this file: Notes, Q1. "
+                        + "Type the sheet name in the Sheet box and upload again.");
+        assertThat(converter.convert(xlsx, FileFormat.EXCEL, "Q1", workDir, workDir.resolve("data.parquet")).rowCount())
+                .isEqualTo(1);
+    }
+
+    @Test
+    void csvWithOnlyAHeaderFails() throws Exception {
+        Path csv = write("upload.csv", "a,b,c\n");
+
+        assertThatThrownBy(() -> converter.convert(csv, FileFormat.CSV, null, workDir, workDir.resolve("data.parquet")))
+                .isInstanceOf(IngestionException.class)
+                .hasMessage("The file has column names but no data rows.");
+    }
+
+    @Test
     void rowLimitIsEnforced() throws Exception {
         var small = new ParquetConverter(new IngestionProperties(2, 50, 1024 * 1024, "256MB", 1, true));
         Path csv = write("upload.csv", "a\n1\n2\n3\n");

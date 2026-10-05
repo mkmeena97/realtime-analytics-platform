@@ -4,6 +4,7 @@ import {
 } from '@mui/material'
 import api, { logout } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
+import { canEditData, displayRoles } from '../auth/roles.js'
 import DataSourceList from '../datasources/DataSourceList.jsx'
 import UploadDialog from '../datasources/UploadDialog.jsx'
 
@@ -11,7 +12,7 @@ const POLL_MS = 2000
 
 export default function HomePage() {
   const { user } = useAuth()
-  const canEdit = user.roles.includes('ADMIN') || user.roles.includes('ANALYST')
+  const canEdit = canEditData(user.roles)
   const [sources, setSources] = useState(null)
   const [loadError, setLoadError] = useState(false)
   const [uploadOpen, setUploadOpen] = useState(false)
@@ -54,7 +55,7 @@ export default function HomePage() {
             <Typography variant="h5" component="h1" gutterBottom>Welcome, {user.name}</Typography>
             <Typography component="div">
               Signed in as {user.email}{' '}
-              {user.roles.map((role) => <Chip key={role} size="small" label={role} sx={{ ml: 1 }} />)}
+              {displayRoles(user.roles).map((role) => <Chip key={role} size="small" label={role} sx={{ ml: 1 }} />)}
             </Typography>
           </Paper>
           <Paper sx={{ p: 3 }}>

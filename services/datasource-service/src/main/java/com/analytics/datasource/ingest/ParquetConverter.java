@@ -74,6 +74,9 @@ public class ParquetConverter {
             load(sql, reader, format);
 
             long rows = count(sql);
+            if (rows == 0) {
+                throw new IngestionException("The file has column names but no data rows.");
+            }
             if (rows > limits.maxRows()) {
                 throw new IngestionException("The file has more than " + limits.maxRows() + " rows.");
             }
