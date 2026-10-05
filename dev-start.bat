@@ -20,7 +20,6 @@ echo.
 rem ---------- 1. Prerequisites ----------
 echo [1/6] Checking prerequisites...
 call :require docker "Docker Desktop" || goto :fail
-call :require java "JDK 25" || goto :fail
 call :require mvn "Maven 3.9+" || goto :fail
 call :require node "Node.js 22.12+" || goto :fail
 call :require curl.exe "curl, included in Windows 10 and later," || goto :fail
@@ -31,11 +30,7 @@ if errorlevel 1 (
     goto :fail
 )
 
-java -version 2>&1 | findstr /c:"version \"25" >nul
-if errorlevel 1 (
-    echo   WARNING: Java 25 was not found as the default "java". The build needs JDK 25.
-    java -version 2>&1 | findstr /c:"version"
-)
+call "%ROOT%scripts\windows\select-jdk25.cmd" || goto :fail
 
 for /f "tokens=1 delims=." %%v in ('node -v') do set "NODE_MAJOR=%%v"
 set "NODE_MAJOR=!NODE_MAJOR:v=!"
@@ -138,8 +133,14 @@ echo   %~2 is not installed or not on PATH.
 exit /b 1
 
 :port_free
-netstat -ano | findstr /r /c:":%~1 .*LISTENING" >nul || exit /b 0
-echo   Port %~1 is already in use. %~2 may already be running; run dev-stop.bat first.
+set "PORT_PID="
+for /f "tokens=5" %%p in ('netstat -ano ^| findstr /r /c:":%~1 .*LISTENING"') do set "PORT_PID=%%p"
+if not defined PORT_PID exit /b 0
+set "PORT_PROGRAM=an unknown program"
+for /f "tokens=1" %%n in ('tasklist /FI "PID eq !PORT_PID!" /NH 2^>nul') do set "PORT_PROGRAM=%%n"
+echo   Port %~1, needed by the %~2, is already used by !PORT_PROGRAM! - process !PORT_PID!.
+echo   It is probably a copy you started earlier from IntelliJ or a terminal. Stop that copy,
+echo   or end the process with:  taskkill /PID !PORT_PID! /F
 exit /b 1
 
 :wait_http

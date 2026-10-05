@@ -7,7 +7,7 @@ rem    run-tests.bat            all tests
 rem    run-tests.bat services   service tests only
 rem    run-tests.bat frontend   frontend tests only
 rem ============================================================================
-setlocal EnableExtensions
+setlocal EnableExtensions EnableDelayedExpansion
 cd /d "%~dp0"
 set "RESULT=0"
 set "WHAT=%~1"
@@ -20,6 +20,7 @@ if /i not "%WHAT%"=="frontend" (
         echo Docker is not running. Start Docker Desktop: the service tests need it.
         exit /b 1
     )
+    call "%~dp0scripts\windows\select-jdk25.cmd" || exit /b 1
     pushd services
     call mvn -B verify
     if errorlevel 1 set "RESULT=1"
