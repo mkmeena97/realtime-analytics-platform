@@ -21,6 +21,8 @@ const renderApp = () => render(
 describe('App', () => {
   beforeEach(() => get.mockReset())
 
+  const httpError = (status) => () => Promise.reject(Object.assign(new Error(`HTTP ${status}`), { response: { status } }))
+
   it('shows the signed-in user and their data sources', async () => {
     get.mockImplementation((url) => {
       if (url === '/me') {
@@ -35,13 +37,13 @@ describe('App', () => {
   })
 
   it('shows an error when the service cannot be reached', async () => {
-    get.mockRejectedValue({ response: { status: 503 } })
+    get.mockImplementation(httpError(503))
     renderApp()
     expect(await screen.findByText(/not reachable/i)).toBeInTheDocument()
   })
 
   it('keeps showing the loader while a login redirect is in progress', async () => {
-    get.mockRejectedValue({ response: { status: 401 } })
+    get.mockImplementation(httpError(401))
     renderApp()
     expect(await screen.findByLabelText('Loading')).toBeInTheDocument()
     expect(screen.queryByText(/not reachable/i)).not.toBeInTheDocument()
