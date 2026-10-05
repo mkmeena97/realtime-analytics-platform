@@ -1,19 +1,43 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import {
-  AppBar, Box, Button, Chip, Container, List, ListItem, ListItemText, Paper, Stack, Toolbar, Typography,
+  Alert, AppBar, Box, Button, Chip, Container, Paper, Snackbar, Stack, Toolbar, Typography,
 } from '@mui/material'
 import api, { logout } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
+import DataSourceList from '../datasources/DataSourceList.jsx'
+import UploadDialog from '../datasources/UploadDialog.jsx'
+
+const POLL_MS = 2000
 
 export default function HomePage() {
   const { user } = useAuth()
+  const canEdit = user.roles.includes('ADMIN') || user.roles.includes('ANALYST')
   const [sources, setSources] = useState(null)
+  const [loadError, setLoadError] = useState(false)
+  const [uploadOpen, setUploadOpen] = useState(false)
+  const [notice, setNotice] = useState('')
 
-  useEffect(() => {
+  const load = useCallback(() => {
     api.get('/datasources')
-      .then((res) => setSources(res.data))
-      .catch(() => setSources([]))
+      .then((res) => { setSources(res.data); setLoadError(false) })
+      .catch(() => setLoadError(true))
   }, [])
+
+  useEffect(() => { load() }, [load])
+
+  // While any file is still being processed, refresh the list until it is ready or failed.
+  const processing = sources?.some((s) => s.status === 'PENDING')
+  useEffect(() => {
+    if (!processing) return undefined
+    const timer = setInterval(load, POLL_MS)
+    return () => clearInterval(timer)
+  }, [processing, load])
+
+  const uploaded = (source) => {
+    setUploadOpen(false)
+    setNotice(`"${source.name}" uploaded. Processing has started.`)
+    load()
+  }
 
   return (
     <Box>
@@ -34,21 +58,20 @@ export default function HomePage() {
             </Typography>
           </Paper>
           <Paper sx={{ p: 3 }}>
-            <Typography variant="h6" component="h2" gutterBottom>Your data sources</Typography>
-            {sources === null && <Typography color="text.secondary">Loading…</Typography>}
-            {sources?.length === 0 && <Typography color="text.secondary">No data sources yet.</Typography>}
-            {sources?.length > 0 && (
-              <List dense>
-                {sources.map((s) => (
-                  <ListItem key={s.id}>
-                    <ListItemText primary={s.name} secondary={`${s.type} · ${s.status}`} />
-                  </ListItem>
-                ))}
-              </List>
+            <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
+              <Typography variant="h6" component="h2">Your data sources</Typography>
+              {canEdit && <Button variant="contained" onClick={() => setUploadOpen(true)}>Upload file</Button>}
+            </Stack>
+            {loadError && <Alert severity="error">Your data sources could not be loaded.</Alert>}
+            {!loadError && sources === null && <Typography color="text.secondary">Loading…</Typography>}
+            {!loadError && sources !== null && (
+              <DataSourceList sources={sources} canEdit={canEdit} onChanged={load} />
             )}
           </Paper>
         </Stack>
       </Container>
+      <UploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} onUploaded={uploaded} />
+      <Snackbar open={Boolean(notice)} autoHideDuration={4000} onClose={() => setNotice('')} message={notice} />
     </Box>
   )
 }

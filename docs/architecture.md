@@ -24,7 +24,7 @@ Browser ──► Frontend (React, served by Vite in dev / Nginx in Docker)
 |---|---|---|---|
 | Keycloak | 8180 | Ready | Users, login, password policy, brute-force lockout, roles; later SSO, MFA, organizations |
 | api-gateway | 8065 | Ready | Login flow, session cookie, CSRF, token relay, routing, rate limiting, `/api/me` |
-| datasource-service | 8066 | Started | Data source definitions; uploads, API connections and Parquet conversion next |
+| datasource-service | 8066 | Ready | File uploads, Parquet conversion, column detection, kept originals; API sources in Phase 2 |
 | sync-service | — | Phase 2 | Scheduled API refresh, change detection, publishes `datasource.changed` |
 | analytics-service | — | Phase 1 | DuckDB queries, aggregations, chart data, Redis cache |
 | dashboard-service | — | Phase 1–2 | Charts, dashboards, layouts, sharing |
@@ -58,6 +58,19 @@ separate management port: the service port plus 1000 (9065, 9066, ...).
 8. **Rate limiting** at the gateway: 20 requests per second per user (burst 40), counted in Redis.
 9. **Isolation.** Each service has its own database login and cannot read other services' tables.
    Health and metrics run on separate management ports that the gateway does not route.
+
+## Events
+
+Services publish facts on Kafka topics; other services react to them. Each event is written to an
+`outbox_events` table in the same database transaction as the change it describes, and a relay sends
+it to Kafka. If Kafka is down, events wait in the table and nothing is lost. Delivery is at least once,
+so consumers ignore an `eventId` they have already handled.
+
+| Topic | Key | Event types | Published by |
+|---|---|---|---|
+| `datasource.events` | data source id | `DataSourceReady` (with columns and row count), `DataSourceDeleted`, `DataSourceOriginalDiscarded` | datasource-service |
+
+Every event is a JSON envelope: `eventId`, `type`, `occurredAt`, `dataSourceId`, `ownerId`, `data`.
 
 ## Adding a new service
 

@@ -31,6 +31,11 @@ jobs:
         run: |
           set -o pipefail
           mvn -B verify 2>&1 | tee build.log
+      - name: Report test counts
+        if: always()
+        run: |
+          summary=$(grep -h -E '^\[(INFO|WARNING|ERROR)\] Tests run:' build.log | grep -v ' -- in ' || true)
+          echo "::notice title=Service tests::$(echo "$summary" | sed ':a;N;$!ba;s/\n/%0A/g')"
       - name: Report build errors
         if: failure()
         run: |

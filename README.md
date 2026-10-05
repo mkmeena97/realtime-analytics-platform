@@ -113,5 +113,21 @@ All paths go through the gateway and need a signed-in session.
 |---|---|---|
 | GET | `/api/me` | The signed-in user and roles |
 | GET | `/api/datasources` | Your data sources |
-| GET | `/api/datasources/{id}` | One data source |
+| GET | `/api/datasources/{id}` | One data source, with its detected columns |
+| POST | `/api/datasources/upload` | Upload a CSV, Excel or JSON file (Analyst, Admin) |
+| GET | `/api/datasources/{id}/original` | Download the original file, if it was kept |
+| DELETE | `/api/datasources/{id}/original` | Permanently discard the kept original (Analyst, Admin) |
+| DELETE | `/api/datasources/{id}` | Delete a data source and its files (Analyst, Admin) |
 | POST | `/logout` | Sign out of the app and Keycloak |
+
+### File uploads
+
+- Formats: CSV (any common delimiter, UTF-8), Excel `.xlsx`/`.xls` (one sheet per upload), JSON
+  (array of objects or one object per line; nested objects become `parent.child` columns).
+- Limits: 100 MB per file (Excel 50 MB), 5 million rows, 1,000 columns. All configurable.
+- The file's real content must match its extension; anything else is rejected before processing.
+- Uploads are converted in the background to compressed Parquet; column names and types
+  (text, integer, decimal, boolean, date, timestamp) are detected automatically.
+- **Keeping the original is the user's choice** at upload time (off by default). A kept original can
+  be downloaded or discarded later; once discarded it cannot be recovered.
+- Each conversion runs in a sandboxed DuckDB that can only see its own working folder.
