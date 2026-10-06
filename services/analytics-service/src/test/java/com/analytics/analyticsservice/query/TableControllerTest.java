@@ -55,12 +55,19 @@ class TableControllerTest {
             new Column("day", ColumnType.DATE),
             new Column("delivered", ColumnType.BOOLEAN));
 
-    private static Path storage;
+    private static final Path storage = createStorageDir();
+
+    private static Path createStorageDir() {
+        try {
+            return Files.createTempDirectory("analytics-test-storage");
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException(e);
+        }
+    }
 
     @DynamicPropertySource
-    static void storage(DynamicPropertyRegistry registry) throws Exception {
-        storage = Files.createTempDirectory("analytics-test-storage");
-        registry.add("app.storage.base-dir", () -> storage.toString());
+    static void storage(DynamicPropertyRegistry registry) {
+        registry.add("app.storage.base-dir", storage::toString);
     }
 
     @BeforeAll
