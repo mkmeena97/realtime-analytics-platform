@@ -5,6 +5,8 @@ import {
   TableContainer, TableHead, TablePagination, TableRow, TableSortLabel, TextField, Typography,
 } from '@mui/material'
 import api from '../api/client.js'
+import { useAuth } from '../auth/AuthContext.jsx'
+import { canEditData } from '../auth/roles.js'
 import AppLayout from '../layout/AppLayout.jsx'
 import FilterDialog from './FilterDialog.jsx'
 import { EMPTY, describeFilter, formatCell, isNumeric } from './tableFormat.js'
@@ -16,6 +18,7 @@ const numberFormat = new Intl.NumberFormat()
 
 export default function DataTablePage() {
   const { id } = useParams()
+  const { user } = useAuth()
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(50)
   const [sort, setSort] = useState(null) // { column, direction }
@@ -91,6 +94,7 @@ export default function DataTablePage() {
     <AppLayout maxWidth="xl">
       <Stack spacing={2}>
         <Link component={RouterLink} to="/" underline="hover">← Data sources</Link>
+        <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={2}>
         <Box>
           <Typography variant="h5" component="h1">{result?.sourceName ?? 'Data'}</Typography>
           {result && (
@@ -101,6 +105,10 @@ export default function DataTablePage() {
             </Typography>
           )}
         </Box>
+          {canEditData(user.roles) && result && (
+            <Button variant="contained" component={RouterLink} to={`/charts/new?source=${id}`}>Create chart</Button>
+          )}
+        </Stack>
 
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>
           <TextField

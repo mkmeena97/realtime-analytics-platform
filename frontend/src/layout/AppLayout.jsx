@@ -10,9 +10,13 @@ export default function AppLayout({ children, maxWidth = 'lg' }) {
     <Box>
       <AppBar position="static">
         <Toolbar>
-          <Link component={RouterLink} to="/" color="inherit" underline="none" variant="h6" sx={{ flexGrow: 1 }}>
+          <Link component={RouterLink} to="/" color="inherit" underline="none" variant="h6" sx={{ mr: 3 }}>
             Analytics Platform
           </Link>
+          <Box component="nav" aria-label="Main" sx={{ flexGrow: 1, display: 'flex', gap: 1 }}>
+            <Button color="inherit" component={RouterLink} to="/">Data sources</Button>
+            <Button color="inherit" component={RouterLink} to="/charts">Charts</Button>
+          </Box>
           <Typography sx={{ mr: 2 }}>{user.name}</Typography>
           <Button color="inherit" onClick={logout}>Log out</Button>
         </Toolbar>

@@ -145,6 +145,9 @@ export default function DataSourceList({ sources, canEdit, onChanged }) {
 
       <Menu anchorEl={menu?.anchor} open={Boolean(menu)} onClose={() => setMenu(null)}>
         <MenuItem component={RouterLink} to={`/sources/${menu?.source.id}`} onClick={() => setMenu(null)}>Open table</MenuItem>
+        {canEdit && (
+          <MenuItem component={RouterLink} to={`/charts/new?source=${menu?.source.id}`} onClick={() => setMenu(null)}>Create chart</MenuItem>
+        )}
         <MenuItem onClick={() => { setColumnsOf(menu.source); setMenu(null) }}>View columns</MenuItem>
         {menu?.source.originalAvailable && (
           <MenuItem component="a" href={`/api/datasources/${menu.source.id}/original`} onClick={() => setMenu(null)}>
