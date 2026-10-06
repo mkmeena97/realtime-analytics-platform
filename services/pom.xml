@@ -22,11 +22,13 @@
         <module>platform-common</module>
         <module>api-gateway</module>
         <module>datasource-service</module>
+        <module>analytics-service</module>
     </modules>
 
     <properties>
         <java.version>25</java.version>
         <spring-cloud.version>2025.1.3</spring-cloud.version>
+        <duckdb.version>1.4.5.0</duckdb.version>
     </properties>
 
     <dependencyManagement>
@@ -37,6 +39,11 @@
                 <version>${spring-cloud.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.duckdb</groupId>
+                <artifactId>duckdb_jdbc</artifactId>
+                <version>${duckdb.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.analytics</groupId>

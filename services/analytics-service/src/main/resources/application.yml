@@ -1,0 +1,60 @@
+server:
+  port: ${ANALYTICS_SERVICE_PORT:8067}
+  error:
+    include-stacktrace: never
+    include-message: never
+
+spring:
+  application:
+    name: analytics-service
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:analytics}/protocol/openid-connect/certs
+          issuer-uri: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:analytics}
+          audiences: analytics-api
+
+management:
+  server:
+    port: ${ANALYTICS_MANAGEMENT_PORT:9067}
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:0.1}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_ENDPOINT:http://localhost:4318}/v1/traces
+  otlp:
+    metrics:
+      export:
+        url: ${OTLP_ENDPOINT:http://localhost:4318}/v1/metrics
+
+app:
+  storage:
+    # Must be the same folder the data source service writes to (read-only here)
+    base-dir: ${STORAGE_DIR:${user.home}/.analytics-platform/storage/data}
+  datasource-service:
+    url: ${DATASOURCE_SERVICE_URL:http://localhost:8066}
+    connect-timeout: 2s
+    read-timeout: 5s
+  query:
+    timeout: ${QUERY_TIMEOUT:20s}
+    duckdb-memory-limit: ${QUERY_DUCKDB_MEMORY:1GB}
+    duckdb-threads: ${QUERY_DUCKDB_THREADS:4}

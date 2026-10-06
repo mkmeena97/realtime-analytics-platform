@@ -15,7 +15,6 @@
     <description>File uploads, API connections, Parquet conversion and column metadata</description>
 
     <properties>
-        <duckdb.version>1.4.5.0</duckdb.version>
         <poi.version>5.4.1</poi.version>
     </properties>
 
@@ -55,7 +54,6 @@
         <dependency>
             <groupId>org.duckdb</groupId>
             <artifactId>duckdb_jdbc</artifactId>
-            <version>${duckdb.version}</version>
         </dependency>
         <dependency>
             <groupId>org.apache.poi</groupId>

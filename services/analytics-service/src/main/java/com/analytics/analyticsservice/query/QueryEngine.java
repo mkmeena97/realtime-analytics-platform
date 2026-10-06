@@ -1,0 +1,154 @@
+package com.analytics.analyticsservice.query;
+
+import com.analytics.analyticsservice.config.AnalyticsProperties;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.sql.Timestamp;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+/**
+ * Runs queries on a short-lived, sandboxed DuckDB instance: it can read only the storage folder,
+ * has no network or extension downloads, capped memory and threads, frozen settings, and every
+ * statement is cancelled when the time limit is reached.
+ */
+@Component
+public class QueryEngine {
+
+    private static final Logger log = LoggerFactory.getLogger(QueryEngine.class);
+
+    private final AnalyticsProperties.Query limits;
+    private final Path storageDir;
+    private final ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread thread = new Thread(r, "query-watchdog");
+        thread.setDaemon(true);
+        return thread;
+    });
+
+    public QueryEngine(AnalyticsProperties properties) {
+        this.limits = properties.query();
+        this.storageDir = Path.of(properties.storage().baseDir()).toAbsolutePath().normalize();
+    }
+
+    public record Page(long totalRows, List<List<Object>> rows) {
+    }
+
+    public Page run(TableQueryBuilder.Query query) {
+        try (Connection connection = DriverManager.getConnection("jdbc:duckdb:")) {
+            configure(connection);
+            long total;
+            try (PreparedStatement count = connection.prepareStatement(query.countSql())) {
+                bind(count, query.filterParams());
+                try (ResultSet rs = withTimeout(count)) {
+                    rs.next();
+                    total = rs.getLong(1);
+                }
+            }
+            List<List<Object>> rows = new ArrayList<>();
+            try (PreparedStatement page = connection.prepareStatement(query.pageSql())) {
+                bind(page, query.pageParams());
+                try (ResultSet rs = withTimeout(page)) {
+                    int width = query.columns().size();
+                    while (rs.next()) {
+                        List<Object> row = new ArrayList<>(width);
+                        for (int i = 1; i <= width; i++) {
+                            row.add(jsonValue(rs.getObject(i)));
+                        }
+                        rows.add(row);
+                    }
+                }
+            }
+            return new Page(total, rows);
+        } catch (QueryTimeoutException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "The query took too long. Add a filter or search to narrow it down.");
+        } catch (SQLException e) {
+            log.warn("Query failed: {}", e.getMessage());
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "The data could not be read.");
+        }
+    }
+
+    private void configure(Connection connection) throws SQLException {
+        try (Statement sql = connection.createStatement()) {
+            sql.execute("SET autoinstall_known_extensions = false");
+            sql.execute("SET autoload_known_extensions = false");
+            sql.execute("SET memory_limit = '" + limits.duckdbMemoryLimit().replace("'", "") + "'");
+            sql.execute("SET threads = " + Math.max(1, limits.duckdbThreads()));
+            String dir = storageDir.toString().replace('\\', '/');
+            sql.execute("SET allowed_directories = ['" + (dir.endsWith("/") ? dir : dir + "/").replace("'", "''") + "']");
+            sql.execute("SET enable_external_access = false");
+            sql.execute("SET lock_configuration = true");
+        }
+    }
+
+    private static void bind(PreparedStatement statement, List<Object> params) throws SQLException {
+        for (int i = 0; i < params.size(); i++) {
+            statement.setObject(i + 1, params.get(i));
+        }
+    }
+
+    /** Executes the statement, cancelling it if it runs longer than the configured limit. */
+    private ResultSet withTimeout(PreparedStatement statement) throws SQLException {
+        AtomicBoolean timedOut = new AtomicBoolean(false);
+        ScheduledFuture<?> cancel = watchdog.schedule(() -> {
+            timedOut.set(true);
+            try {
+                statement.cancel();
+            } catch (SQLException e) {
+                log.warn("Could not cancel a slow query", e);
+            }
+        }, limits.timeout().toMillis(), TimeUnit.MILLISECONDS);
+        try {
+            return statement.executeQuery();
+        } catch (SQLException e) {
+            if (timedOut.get()) {
+                throw new QueryTimeoutException();
+            }
+            throw e;
+        } finally {
+            cancel.cancel(false);
+        }
+    }
+
+    /** Values the browser can show as is: numbers, booleans, text, and ISO dates and times. */
+    static Object jsonValue(Object value) {
+        return switch (value) {
+            case null -> null;
+            case Double d -> (d.isNaN() || d.isInfinite()) ? null : d;
+            case Float f -> (f.isNaN() || f.isInfinite()) ? null : f.doubleValue();
+            case Number n when n instanceof Long || n instanceof Integer || n instanceof Short
+                    || n instanceof Byte || n instanceof BigDecimal -> n;
+            case Number n -> n.toString();
+            case Boolean b -> b;
+            case Timestamp t -> t.toLocalDateTime().toString().replace('T', ' ');
+            case java.sql.Date d -> d.toLocalDate().toString();
+            case LocalDateTime t -> t.toString().replace('T', ' ');
+            case LocalDate d -> d.toString();
+            case OffsetDateTime t -> t.toLocalDateTime().toString().replace('T', ' ');
+            default -> value.toString();
+        };
+    }
+
+    private static final class QueryTimeoutException extends RuntimeException {
+    }
+}

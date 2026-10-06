@@ -75,10 +75,11 @@ management:
 
 app:
   storage:
-    # Converted Parquet files and kept originals
-    base-dir: ${STORAGE_DIR:./storage/data}
+    # Converted Parquet files and kept originals. The analytics service reads the same folder,
+    # so the default is an absolute path that does not depend on where a service is started from.
+    base-dir: ${STORAGE_DIR:${user.home}/.analytics-platform/storage/data}
     # Uploads being converted; cleaned up automatically
-    staging-dir: ${STAGING_DIR:./storage/staging}
+    staging-dir: ${STAGING_DIR:${user.home}/.analytics-platform/storage/staging}
   ingest:
     max-rows: ${INGEST_MAX_ROWS:5000000}
     max-columns: ${INGEST_MAX_COLUMNS:1000}

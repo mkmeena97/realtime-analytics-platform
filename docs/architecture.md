@@ -26,7 +26,7 @@ Browser ──► Frontend (React, served by Vite in dev / Nginx in Docker)
 | api-gateway | 8065 | Ready | Login flow, session cookie, CSRF, token relay, routing, rate limiting, `/api/me` |
 | datasource-service | 8066 | Ready | File uploads, Parquet conversion, column detection, kept originals; API sources in Phase 2 |
 | sync-service | — | Phase 2 | Scheduled API refresh, change detection, publishes `datasource.changed` |
-| analytics-service | — | Phase 1 | DuckDB queries, aggregations, chart data, Redis cache |
+| analytics-service | 8067 | Started | Table queries (paging, sorting, search, filters) with DuckDB on Parquet; chart aggregations next |
 | dashboard-service | — | Phase 1–2 | Charts, dashboards, layouts, sharing |
 | alert-service | — | Phase 3 | Alert rules, metric history, notifications, scheduled reports |
 | realtime-service | — | Phase 2 | WebSocket push to open dashboards |
@@ -38,6 +38,20 @@ Browser ──► Frontend (React, served by Vite in dev / Nginx in Docker)
 Services are added in the phase that first needs them. Service ports use 8065–8069 (gateway 8065,
 datasource 8066, then 8067, 8068, 8069 for the next services). Each service's health endpoint runs on a
 separate management port: the service port plus 1000 (9065, 9066, ...).
+
+## How a table query flows
+
+1. The browser posts the page, sort, search and filters to `/api/analytics/sources/{id}/rows`.
+2. The gateway relays it with the user's access token.
+3. The analytics service asks the data source service for that source with the same token. Ownership
+   is decided there, so another user's source is a 404 here too, and the column list comes back.
+4. The request is turned into SQL: column names must be among the source's columns, and every value
+   is a bound parameter. A sandboxed, short-lived DuckDB reads only the storage folder, with capped
+   memory and threads, and the query is cancelled after 20 seconds.
+5. The page of rows and the matching row count are returned.
+
+Both services read the same storage folder: `~/.analytics-platform/storage` locally, a shared Docker
+volume (read-only for analytics) in Docker, and object storage such as S3 in production.
 
 ## Security model
 

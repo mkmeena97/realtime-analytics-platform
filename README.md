@@ -23,7 +23,8 @@ services/
   pom.xml                 Parent build for all services
   platform-common/        Shared security and error handling
   api-gateway/            Login, session cookie, routing, rate limits
-  datasource-service/     Data sources (first business service)
+  datasource-service/     Uploads, Parquet conversion, data source metadata
+  analytics-service/      Query engine (DuckDB): tables now, charts next
   Dockerfile              One image recipe for every service
 frontend/                 React app
 infra/
@@ -48,7 +49,7 @@ After the one-time setup below (prerequisites and `.env`), three scripts in the 
 | `dev-start.bat` | Checks prerequisites, starts Docker services, waits for Keycloak, builds, starts the gateway, the data source service and the frontend in their own windows, then opens the app |
 | `dev-start.bat nobuild` | Same, without rebuilding the Java services |
 | `dev-stop.bat` | Closes the service windows and stops the Docker containers (data is kept) |
-| `dev-stop.bat clean` | Same, and deletes all local data after you type DELETE |
+| `dev-stop.bat clean` | Same, and deletes all local data, including uploads in `%USERPROFILE%\.analytics-platform`, after you type DELETE |
 | `run-tests.bat` | Runs every service and frontend test, as CI does (`services` or `frontend` to run one part) |
 
 ## Local setup
@@ -130,6 +131,7 @@ All paths go through the gateway and need a signed-in session.
 | GET | `/api/datasources/{id}/original` | Download the original file, if it was kept |
 | DELETE | `/api/datasources/{id}/original` | Permanently discard the kept original (Analyst, Admin) |
 | DELETE | `/api/datasources/{id}` | Delete a data source and its files (Analyst, Admin) |
+| POST | `/api/analytics/sources/{id}/rows` | A page of rows with sorting, search and filters |
 | POST | `/logout` | Sign out of the app and Keycloak |
 
 ### File uploads

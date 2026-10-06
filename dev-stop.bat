@@ -13,7 +13,7 @@ echo === Analytics Platform: local stop ===
 echo.
 
 echo Stopping the services and the frontend...
-for %%w in (analytics-gateway analytics-datasource analytics-frontend) do (
+for %%w in (analytics-gateway analytics-datasource analytics-query analytics-frontend) do (
     taskkill /FI "WINDOWTITLE eq %%w*" /T /F >nul 2>&1
 )
 
@@ -38,6 +38,7 @@ if not "%ANSWER%"=="DELETE" (
 docker compose down -v
 if exist "services\datasource-service\storage" rmdir /s /q "services\datasource-service\storage"
 if exist "storage" rmdir /s /q "storage"
+if exist "%USERPROFILE%\.analytics-platform" rmdir /s /q "%USERPROFILE%\.analytics-platform"
 echo.
 echo All local data deleted. The next dev-start.bat starts from scratch.
 exit /b 0

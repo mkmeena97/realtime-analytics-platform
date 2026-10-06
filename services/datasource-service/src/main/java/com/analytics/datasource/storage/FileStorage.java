@@ -26,8 +26,8 @@ public interface FileStorage {
     Path localPath(String ownerId, UUID sourceId, StoredFile kind);
 
     enum StoredFile {
-        DATA("data.parquet"),
-        ORIGINAL("original.bin");
+        DATA(com.analytics.common.storage.StorageLayout.DATA_FILE),
+        ORIGINAL(com.analytics.common.storage.StorageLayout.ORIGINAL_FILE);
 
         private final String fileName;
 
