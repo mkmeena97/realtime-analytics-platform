@@ -1,7 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import DataSourceList from './DataSourceList.jsx'
+import { MemoryRouter } from 'react-router-dom'
+import DataSourceListComponent from './DataSourceList.jsx'
+
+const DataSourceList = (props) => <MemoryRouter><DataSourceListComponent {...props} /></MemoryRouter>
 
 const deleted = []
 vi.mock('../api/client.js', () => ({
@@ -23,6 +26,8 @@ describe('DataSourceList', () => {
 
     expect(screen.getByText('CSV · 2.0 KB · 1,500 rows · original kept')).toBeInTheDocument()
     expect(screen.getByText('Ready')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Sales 2026' })).toHaveAttribute('href', '/sources/a1')
+    expect(screen.queryByRole('link', { name: 'Broken' })).not.toBeInTheDocument()
     expect(screen.getByText('The file is not valid JSON.')).toBeInTheDocument()
     expect(screen.getByText('Processing')).toBeInTheDocument()
   })
@@ -32,6 +37,7 @@ describe('DataSourceList', () => {
     render(<DataSourceList sources={[ready]} canEdit onChanged={onChanged} />)
 
     await userEvent.click(screen.getByRole('button', { name: 'Actions for Sales 2026' }))
+    expect(screen.getByRole('menuitem', { name: 'Open table' })).toHaveAttribute('href', '/sources/a1')
     expect(screen.getByRole('menuitem', { name: 'Download original' })).toHaveAttribute('href', '/api/datasources/a1/original')
     await userEvent.click(screen.getByRole('menuitem', { name: /discard original/i }))
 

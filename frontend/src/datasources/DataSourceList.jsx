@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
+import { Link as RouterLink } from 'react-router-dom'
 import {
   Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText,
-  DialogTitle, IconButton, List, ListItem, ListItemText, Menu, MenuItem, Stack, Table, TableBody, TableCell,
+  DialogTitle, IconButton, Link, List, ListItem, ListItemText, Menu, MenuItem, Stack, Table, TableBody, TableCell,
   TableHead, TableRow, Tooltip, Typography,
 } from '@mui/material'
 import api from '../api/client.js'
@@ -131,7 +132,9 @@ export default function DataSourceList({ sources, canEdit, onChanged }) {
             }
           >
             <ListItemText
-              primary={s.name}
+              primary={s.status === 'READY'
+                ? <Link component={RouterLink} to={`/sources/${s.id}`} underline="hover">{s.name}</Link>
+                : s.name}
               secondary={s.status === 'FAILED' ? s.errorMessage : summary(s)}
               secondaryTypographyProps={{ color: s.status === 'FAILED' ? 'error' : 'text.secondary' }}
               sx={{ pr: 22 }}
@@ -141,6 +144,7 @@ export default function DataSourceList({ sources, canEdit, onChanged }) {
       </List>
 
       <Menu anchorEl={menu?.anchor} open={Boolean(menu)} onClose={() => setMenu(null)}>
+        <MenuItem component={RouterLink} to={`/sources/${menu?.source.id}`} onClick={() => setMenu(null)}>Open table</MenuItem>
         <MenuItem onClick={() => { setColumnsOf(menu.source); setMenu(null) }}>View columns</MenuItem>
         {menu?.source.originalAvailable && (
           <MenuItem component="a" href={`/api/datasources/${menu.source.id}/original`} onClick={() => setMenu(null)}>
