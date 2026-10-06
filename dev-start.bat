@@ -44,6 +44,15 @@ if not exist ".env" (
     echo   Created .env from .env.example. Open .env, replace every change-me value, then run this again.
     goto :fail
 )
+set "MISSING_KEYS="
+for /f "tokens=1 delims==" %%k in ('findstr /r /b "[A-Z]" ".env.example"') do (
+    findstr /r /b /c:"%%k=" ".env" >nul || set "MISSING_KEYS=!MISSING_KEYS! %%k"
+)
+if defined MISSING_KEYS (
+    echo   .env is missing settings added since you created it:!MISSING_KEYS!
+    echo   Copy those lines from .env.example into .env, give them values, then run this again.
+    goto :fail
+)
 findstr /c:"change-me" ".env" >nul
 if not errorlevel 1 (
     echo   .env still contains change-me values. Replace them all, then run this again.
@@ -53,6 +62,7 @@ if not errorlevel 1 (
 call :port_free 8065 "API Gateway" || goto :fail
 call :port_free 8066 "Data Source Service" || goto :fail
 call :port_free 8067 "Analytics Service" || goto :fail
+call :port_free 8068 "Dashboard Service" || goto :fail
 call :port_free 5173 "Frontend" || goto :fail
 echo   OK
 
@@ -108,12 +118,14 @@ echo [5/6] Starting the services and the frontend...
 start "analytics-gateway" cmd /k "title analytics-gateway && cd /d "%ROOT%services" && mvn -pl api-gateway spring-boot:run"
 start "analytics-datasource" cmd /k "title analytics-datasource && cd /d "%ROOT%services" && mvn -pl datasource-service spring-boot:run"
 start "analytics-query" cmd /k "title analytics-query && cd /d "%ROOT%services" && mvn -pl analytics-service spring-boot:run"
+start "analytics-dashboard" cmd /k "title analytics-dashboard && cd /d "%ROOT%services" && mvn -pl dashboard-service spring-boot:run"
 start "analytics-frontend" cmd /k "title analytics-frontend && cd /d "%ROOT%frontend" && npm.cmd run dev"
 
 echo [6/6] Waiting for everything to respond...
 call :wait_http "http://localhost:9065/actuator/health" "API Gateway" || goto :fail
 call :wait_http "http://localhost:9066/actuator/health" "Data Source Service" || goto :fail
 call :wait_http "http://localhost:9067/actuator/health" "Analytics Service" || goto :fail
+call :wait_http "http://localhost:9068/actuator/health" "Dashboard Service" || goto :fail
 call :wait_http "http://localhost:5173" "Frontend" || goto :fail
 
 echo.

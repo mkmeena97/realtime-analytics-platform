@@ -40,6 +40,7 @@ services:
       PGPASSWORD: ${POSTGRES_SUPERUSER_PASSWORD}
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
       DATASOURCE_DB_PASSWORD: ${DATASOURCE_DB_PASSWORD:?Set DATASOURCE_DB_PASSWORD in .env}
+      DASHBOARD_DB_PASSWORD: ${DASHBOARD_DB_PASSWORD:?Set DASHBOARD_DB_PASSWORD in .env}
     volumes:
       - ./infra/postgres:/setup:ro
     depends_on:
@@ -158,6 +159,7 @@ services:
       KEYCLOAK_INTERNAL_URL: http://keycloak:8180
       DATASOURCE_SERVICE_URL: http://datasource-service:8066
       ANALYTICS_SERVICE_URL: http://analytics-service:8067
+      DASHBOARD_SERVICE_URL: http://dashboard-service:8068
       OTLP_ENDPOINT: http://observability:4318
     depends_on:
       redis:
@@ -209,6 +211,29 @@ services:
     volumes:
       - datasource-storage:/data/storage:ro   # reads the data source service's files, never writes
     depends_on:
+      keycloak:
+        condition: service_healthy
+
+  dashboard-service:
+    profiles: ["app"]
+    build:
+      context: ./services
+      args:
+        MODULE: dashboard-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      DATASOURCE_SERVICE_URL: http://datasource-service:8066
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8180
+      OTLP_ENDPOINT: http://observability:4318
+    depends_on:
+      db-setup:
+        condition: service_completed_successfully
+      kafka:
+        condition: service_healthy
       keycloak:
         condition: service_healthy
 

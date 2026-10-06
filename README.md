@@ -24,7 +24,8 @@ services/
   platform-common/        Shared security and error handling
   api-gateway/            Login, session cookie, routing, rate limits
   datasource-service/     Uploads, Parquet conversion, data source metadata
-  analytics-service/      Query engine (DuckDB): tables now, charts next
+  analytics-service/      Query engine (DuckDB): tables and chart aggregations
+  dashboard-service/      Saved charts; dashboards next
   Dockerfile              One image recipe for every service
 frontend/                 React app
 infra/
@@ -132,6 +133,10 @@ All paths go through the gateway and need a signed-in session.
 | DELETE | `/api/datasources/{id}/original` | Permanently discard the kept original (Analyst, Admin) |
 | DELETE | `/api/datasources/{id}` | Delete a data source and its files (Analyst, Admin) |
 | POST | `/api/analytics/sources/{id}/rows` | A page of rows with sorting, search and filters |
+| POST | `/api/analytics/sources/{id}/aggregate` | Grouped totals for charts and KPI cards |
+| GET | `/api/charts` | Your saved charts (optionally `?dataSourceId=`) |
+| POST | `/api/charts` | Save a chart (Analyst, Admin) |
+| GET, PUT, DELETE | `/api/charts/{id}` | Read, change (with `version`) or delete a chart |
 | POST | `/logout` | Sign out of the app and Keycloak |
 
 ### File uploads

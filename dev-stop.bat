@@ -13,7 +13,7 @@ echo === Analytics Platform: local stop ===
 echo.
 
 echo Stopping the services and the frontend...
-for %%w in (analytics-gateway analytics-datasource analytics-query analytics-frontend) do (
+for %%w in (analytics-gateway analytics-datasource analytics-query analytics-dashboard analytics-frontend) do (
     taskkill /FI "WINDOWTITLE eq %%w*" /T /F >nul 2>&1
 )
 

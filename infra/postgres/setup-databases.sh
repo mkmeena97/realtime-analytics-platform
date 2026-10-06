@@ -20,7 +20,8 @@ EOSQL
 
 ensure_db keycloak   keycloak       "${KEYCLOAK_DB_PASSWORD:?KEYCLOAK_DB_PASSWORD is required}"
 ensure_db datasource datasource_svc "${DATASOURCE_DB_PASSWORD:?DATASOURCE_DB_PASSWORD is required}"
+ensure_db dashboard  dashboard_svc  "${DASHBOARD_DB_PASSWORD:?DASHBOARD_DB_PASSWORD is required}"
 # Add one line here for each new service, for example:
-# ensure_db dashboard dashboard_svc "${DASHBOARD_DB_PASSWORD:?DASHBOARD_DB_PASSWORD is required}"
+# ensure_db alerts alert_svc "${ALERTS_DB_PASSWORD:?ALERTS_DB_PASSWORD is required}"
 
 echo "Database setup complete"

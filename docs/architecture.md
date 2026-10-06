@@ -27,7 +27,7 @@ Browser ──► Frontend (React, served by Vite in dev / Nginx in Docker)
 | datasource-service | 8066 | Ready | File uploads, Parquet conversion, column detection, kept originals; API sources in Phase 2 |
 | sync-service | — | Phase 2 | Scheduled API refresh, change detection, publishes `datasource.changed` |
 | analytics-service | 8067 | Started | Table queries (paging, sorting, search, filters) with DuckDB on Parquet; chart aggregations next |
-| dashboard-service | — | Phase 1–2 | Charts, dashboards, layouts, sharing |
+| dashboard-service | 8068 | Started | Saved charts (own database); removes charts of deleted sources; dashboards, layouts and sharing in Phase 2 |
 | alert-service | — | Phase 3 | Alert rules, metric history, notifications, scheduled reports |
 | realtime-service | — | Phase 2 | WebSocket push to open dashboards |
 | PostgreSQL | 5440 | Ready | One database and one login per service |
@@ -82,7 +82,7 @@ so consumers ignore an `eventId` they have already handled.
 
 | Topic | Key | Event types | Published by |
 |---|---|---|---|
-| `datasource.events` | data source id | `DataSourceReady` (with columns and row count), `DataSourceDeleted`, `DataSourceOriginalDiscarded` | datasource-service |
+| `datasource.events` | data source id | `DataSourceReady` (with columns and row count), `DataSourceDeleted`, `DataSourceOriginalDiscarded` | datasource-service; consumed by dashboard-service |
 
 Every event is a JSON envelope: `eventId`, `type`, `occurredAt`, `dataSourceId`, `ownerId`, `data`.
 

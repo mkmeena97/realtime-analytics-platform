@@ -23,6 +23,7 @@
         <module>api-gateway</module>
         <module>datasource-service</module>
         <module>analytics-service</module>
+        <module>dashboard-service</module>
     </modules>
 
     <properties>

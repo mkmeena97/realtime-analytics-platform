@@ -11,6 +11,7 @@ COPY platform-common/pom.xml platform-common/
 COPY api-gateway/pom.xml api-gateway/
 COPY datasource-service/pom.xml datasource-service/
 COPY analytics-service/pom.xml analytics-service/
+COPY dashboard-service/pom.xml dashboard-service/
 RUN mvn -B -q -pl ${MODULE} -am dependency:go-offline -DexcludeReactor=true || true
 COPY . .
 RUN mvn -B -q -pl ${MODULE} -am package -DskipTests \
