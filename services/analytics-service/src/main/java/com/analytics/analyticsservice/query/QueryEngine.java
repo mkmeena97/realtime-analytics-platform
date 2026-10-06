@@ -53,25 +53,25 @@ public class QueryEngine {
     public record Page(long totalRows, List<List<Object>> rows) {
     }
 
-    public Page run(TableQueryBuilder.Query query) {
+    /** Runs the count and the data statement of a prepared query on one sandboxed connection. */
+    public Page run(PreparedQuery query) {
         try (Connection connection = DriverManager.getConnection("jdbc:duckdb:")) {
             configure(connection);
             long total;
             try (PreparedStatement count = connection.prepareStatement(query.countSql())) {
-                bind(count, query.filterParams());
+                bind(count, query.countParams());
                 try (ResultSet rs = withTimeout(count)) {
                     rs.next();
                     total = rs.getLong(1);
                 }
             }
             List<List<Object>> rows = new ArrayList<>();
-            try (PreparedStatement page = connection.prepareStatement(query.pageSql())) {
-                bind(page, query.pageParams());
-                try (ResultSet rs = withTimeout(page)) {
-                    int width = query.columns().size();
+            try (PreparedStatement data = connection.prepareStatement(query.dataSql())) {
+                bind(data, query.dataParams());
+                try (ResultSet rs = withTimeout(data)) {
                     while (rs.next()) {
-                        List<Object> row = new ArrayList<>(width);
-                        for (int i = 1; i <= width; i++) {
+                        List<Object> row = new ArrayList<>(query.width());
+                        for (int i = 1; i <= query.width(); i++) {
                             row.add(jsonValue(rs.getObject(i)));
                         }
                         rows.add(row);
@@ -136,6 +136,7 @@ public class QueryEngine {
             case null -> null;
             case Double d -> (d.isNaN() || d.isInfinite()) ? null : d;
             case Float f -> (f.isNaN() || f.isInfinite()) ? null : f.doubleValue();
+            case java.math.BigInteger b -> b.bitLength() < 63 ? (Object) b.longValue() : new BigDecimal(b);
             case Number n when n instanceof Long || n instanceof Integer || n instanceof Short
                     || n instanceof Byte || n instanceof BigDecimal -> n;
             case Number n -> n.toString();

@@ -1,4 +1,4 @@
-package com.analytics.analyticsservice.source;
+package com.analytics.common.datasource;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 

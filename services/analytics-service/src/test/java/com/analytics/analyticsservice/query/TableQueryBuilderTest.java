@@ -4,8 +4,8 @@ import com.analytics.analyticsservice.query.TableRequest.Direction;
 import com.analytics.analyticsservice.query.TableRequest.Filter;
 import com.analytics.analyticsservice.query.TableRequest.Operator;
 import com.analytics.analyticsservice.query.TableRequest.Sort;
-import com.analytics.analyticsservice.source.SourceInfo.Column;
-import com.analytics.analyticsservice.source.SourceInfo.ColumnType;
+import com.analytics.common.datasource.SourceInfo.Column;
+import com.analytics.common.datasource.SourceInfo.ColumnType;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
@@ -38,11 +38,11 @@ class TableQueryBuilderTest {
     void plainPageSelectsKnownColumnsWithStableOrderAndPaging() {
         var query = TableQueryBuilder.build(FILE, COLUMNS, request(null, null, null));
 
-        assertThat(query.pageSql()).startsWith("SELECT \"region\", \"amount\"")
+        assertThat(query.dataSql()).startsWith("SELECT \"region\", \"amount\"")
                 .contains("FROM read_parquet('/data/owner/source/data.parquet', file_row_number = true)")
                 .endsWith("ORDER BY file_row_number LIMIT ? OFFSET ?")
                 .doesNotContain("WHERE");
-        assertThat(query.pageParams()).containsExactly(50L, 100L);
+        assertThat(query.dataParams()).containsExactly(50L, 100L);
         assertThat(query.countSql()).isEqualTo(
                 "SELECT count(*) FROM read_parquet('/data/owner/source/data.parquet', file_row_number = true)");
     }
@@ -52,7 +52,7 @@ class TableQueryBuilderTest {
         var query = TableQueryBuilder.build(FILE, COLUMNS,
                 request(List.of(new Sort("say \"hi\"", Direction.DESC)), null, null));
 
-        assertThat(query.pageSql()).contains("\"say \"\"hi\"\"\" DESC NULLS LAST, file_row_number");
+        assertThat(query.dataSql()).contains("\"say \"\"hi\"\"\" DESC NULLS LAST, file_row_number");
     }
 
     @Test
@@ -62,8 +62,8 @@ class TableQueryBuilderTest {
                 request(null, attack, List.of(filter("region", Operator.CONTAINS, attack))));
 
         assertThat(query.countSql()).doesNotContain("DROP").doesNotContain(attack);
-        assertThat(query.filterParams()).containsOnly(attack);
-        assertThat(query.filterParams()).hasSize(COLUMNS.size() + 1); // search per column + the filter
+        assertThat(query.countParams()).containsOnly(attack);
+        assertThat(query.countParams()).hasSize(COLUMNS.size() + 1); // search per column + the filter
     }
 
     @Test
@@ -118,7 +118,7 @@ class TableQueryBuilderTest {
                 .contains("\"paid\" = CAST(? AS BOOLEAN)")
                 .contains("\"region\" IN (CAST(? AS VARCHAR), CAST(? AS VARCHAR))")
                 .contains("\"region\" IS NULL");
-        assertThat(query.filterParams()).containsExactly("100.50", "2026-05-01", "2026-09-01T10:15", "true", "North", "South");
+        assertThat(query.countParams()).containsExactly("100.50", "2026-05-01", "2026-09-01T10:15", "true", "North", "South");
     }
 
     @Test

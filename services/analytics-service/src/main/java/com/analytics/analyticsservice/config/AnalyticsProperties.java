@@ -5,12 +5,9 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import java.time.Duration;
 
 @ConfigurationProperties(prefix = "app")
-public record AnalyticsProperties(Storage storage, DatasourceService datasourceService, Query query) {
+public record AnalyticsProperties(Storage storage, Query query) {
 
     public record Storage(String baseDir) {
-    }
-
-    public record DatasourceService(String url, Duration connectTimeout, Duration readTimeout) {
     }
 
     /**

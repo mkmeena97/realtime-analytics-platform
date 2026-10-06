@@ -1,2 +1,3 @@
 com.analytics.common.security.ResourceServerSecurityAutoConfiguration
 com.analytics.common.web.ApiExceptionHandler
+com.analytics.common.datasource.DataSourceClientAutoConfiguration

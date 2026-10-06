@@ -1,13 +1,11 @@
-package com.analytics.analyticsservice.source;
+package com.analytics.common.datasource;
 
 import com.analytics.common.web.NotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
@@ -17,16 +15,16 @@ import java.util.UUID;
 
 /**
  * Looks up a data source in the data source service, calling it with the user's own access token.
- * Ownership is therefore decided in one place: another user's source answers 404 here too.
+ * Ownership is therefore decided in one place: another user's source answers 404 in every service.
+ * Created by {@link DataSourceClientAutoConfiguration}.
  */
-@Component
 public class DataSourceClient {
 
     private static final Logger log = LoggerFactory.getLogger(DataSourceClient.class);
 
     private final RestClient client;
 
-    public DataSourceClient(@Qualifier("dataSourceRestClient") RestClient client) {
+    public DataSourceClient(RestClient client) {
         this.client = client;
     }
 

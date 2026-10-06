@@ -1,4 +1,4 @@
-package com.analytics.analyticsservice.source;
+package com.analytics.common.datasource;
 
 import com.analytics.common.web.NotFoundException;
 import org.junit.jupiter.api.BeforeEach;

@@ -1,9 +1,9 @@
 package com.analytics.analyticsservice.query;
 
-import com.analytics.analyticsservice.source.DataSourceClient;
-import com.analytics.analyticsservice.source.SourceInfo;
-import com.analytics.analyticsservice.source.SourceInfo.Column;
-import com.analytics.analyticsservice.source.SourceInfo.ColumnType;
+import com.analytics.common.datasource.DataSourceClient;
+import com.analytics.common.datasource.SourceInfo;
+import com.analytics.common.datasource.SourceInfo.Column;
+import com.analytics.common.datasource.SourceInfo.ColumnType;
 import com.analytics.common.storage.StorageLayout;
 import com.analytics.common.web.NotFoundException;
 import org.junit.jupiter.api.BeforeAll;
@@ -44,7 +44,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         "management.tracing.sampling.probability=0",
         "management.otlp.metrics.export.enabled=false"
 })
-class TableControllerTest {
+class QueryControllerTest {
 
     private static final String OWNER = "alice";
     private static final UUID SOURCE = UUID.fromString("11111111-2222-3333-4444-555555555555");
@@ -226,5 +226,96 @@ class TableControllerTest {
         mvc.perform(post("/analytics/sources/{id}/rows", SOURCE)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"page\": 0, \"size\": 10}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    // ---------- Aggregations for charts ----------
+
+    private ResultActions aggregate(String body) throws Exception {
+        return mvc.perform(post("/analytics/sources/{id}/aggregate", SOURCE)
+                .with(alice())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body));
+    }
+
+    @Test
+    void sumPerRegionSortedByValueWithEmptyRegionAsItsOwnGroup() throws Exception {
+        aggregate("""
+                {"dimension": {"column": "region"},
+                 "measures": [{"column": "revenue", "aggregation": "SUM"}]}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dimension.column").value("region"))
+                .andExpect(jsonPath("$.measures[0].label").value("Total revenue"))
+                .andExpect(jsonPath("$.totalGroups").value(5))
+                .andExpect(jsonPath("$.truncated").value(false))
+                .andExpect(jsonPath("$.rows[*][0]").value(contains("North", "West", "East", "South", null)))
+                .andExpect(jsonPath("$.rows[0][1]").value(13650.0))
+                .andExpect(jsonPath("$.rows[1][1]").value(13314.0))
+                .andExpect(jsonPath("$.rows[4][1]").value(73.5));
+    }
+
+    @Test
+    void datesAreBucketedByMonthInTimeOrder() throws Exception {
+        aggregate("""
+                {"dimension": {"column": "day", "granularity": "MONTH"},
+                 "measures": [{"aggregation": "COUNT"}], "sort": "LABEL_ASC"}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.measures[0].label").value("Number of rows"))
+                .andExpect(jsonPath("$.rows[*][0]").value(contains("2026-01-01", "2026-02-01", "2026-03-01", "2026-04-01")))
+                .andExpect(jsonPath("$.rows[*][1]").value(contains(30, 28, 31, 11)));
+    }
+
+    @Test
+    void withoutADimensionTheResultIsOneRowOfTotals() throws Exception {
+        aggregate("""
+                {"measures": [{"column": "revenue", "aggregation": "SUM"},
+                              {"column": "revenue", "aggregation": "AVG"},
+                              {"aggregation": "COUNT"}]}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dimension").doesNotExist())
+                .andExpect(jsonPath("$.totalGroups").value(1))
+                .andExpect(jsonPath("$.rows", hasSize(1)))
+                .andExpect(jsonPath("$.rows[0][0]").value(53025.0))
+                .andExpect(jsonPath("$.rows[0][1]").value(530.25))
+                .andExpect(jsonPath("$.rows[0][2]").value(100));
+    }
+
+    @Test
+    void filtersApplyToAggregations() throws Exception {
+        aggregate("""
+                {"measures": [{"aggregation": "COUNT"}],
+                 "filters": [{"column": "delivered", "operator": "EQ", "value": "true"}]}""")
+                .andExpect(jsonPath("$.rows[0][0]").value(50));
+    }
+
+    @Test
+    void tooManyGroupsAreCappedAndReported() throws Exception {
+        aggregate("""
+                {"dimension": {"column": "order_id"}, "measures": [{"column": "revenue", "aggregation": "MAX"}],
+                 "limit": 10}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows", hasSize(10)))
+                .andExpect(jsonPath("$.totalGroups").value(100))
+                .andExpect(jsonPath("$.truncated").value(true))
+                .andExpect(jsonPath("$.rows[0][0]").value(100));
+    }
+
+    @Test
+    void aggregationsMustSuitTheColumn() throws Exception {
+        aggregate("""
+                {"dimension": {"column": "region"}, "measures": [{"column": "region", "aggregation": "SUM"}]}""")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("You can only add up number columns, and \"region\" is text."));
+        aggregate("""
+                {"dimension": {"column": "region", "granularity": "MONTH"}, "measures": [{"aggregation": "COUNT"}]}""")
+                .andExpect(status().isBadRequest());
+        aggregate("""
+                {"measures": [{"aggregation": "SUM"}]}""")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Choose a column to add up."));
+        aggregate("""
+                {"dimension": {"column": "missing"}, "measures": [{"aggregation": "COUNT"}]}""")
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("Unknown column \"missing\"."));
+        aggregate("{\"measures\": []}").andExpect(status().isBadRequest());
     }
 }
