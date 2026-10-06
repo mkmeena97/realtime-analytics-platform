@@ -21,9 +21,9 @@ import java.util.List;
 public record TableRequest(
         @Min(0) int page,
         @Min(1) @Max(500) int size,
-        @Valid @Size(max = 3) List<Sort> sort,
+        @Size(max = 3) List<@Valid Sort> sort,
         @Size(max = 200) String search,
-        @Valid @Size(max = 20) List<Filter> filters) {
+        @Size(max = 20) List<@Valid Filter> filters) {
 
     public TableRequest {
         sort = sort == null ? List.of() : List.copyOf(sort);
