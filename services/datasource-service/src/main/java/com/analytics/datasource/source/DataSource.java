@@ -28,6 +28,8 @@ public class DataSource {
 
     public enum FileFormat { CSV, EXCEL, JSON }
 
+    public enum RefreshStatus { CHANGED, UNCHANGED, FAILED }
+
     @Id
     private UUID id;
 
@@ -70,6 +72,42 @@ public class DataSource {
     @OrderColumn(name = "position")
     private List<SourceColumn> columns = new ArrayList<>();
 
+    /** API sources: connection settings as JSON (never secrets). */
+    @Column(name = "api_config")
+    private String apiConfig;
+
+    /** API sources: the credential, AES-GCM encrypted. Never returned by the API. */
+    @Column(name = "api_secret")
+    private String apiSecret;
+
+    @Column(name = "refresh_interval_seconds")
+    private Integer refreshIntervalSeconds;
+
+    @Column(name = "next_refresh_at")
+    private Instant nextRefreshAt;
+
+    @Column(name = "last_refresh_at")
+    private Instant lastRefreshAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "last_refresh_status", length = 10)
+    private RefreshStatus lastRefreshStatus;
+
+    @Column(name = "last_refresh_error", length = 500)
+    private String lastRefreshError;
+
+    @Column(name = "last_changed_at")
+    private Instant lastChangedAt;
+
+    @Column(name = "content_hash", length = 64)
+    private String contentHash;
+
+    @Column(length = 200)
+    private String etag;
+
+    @Column(name = "consecutive_failures", nullable = false)
+    private int consecutiveFailures;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -101,6 +139,78 @@ public class DataSource {
         source.sizeBytes = sizeBytes;
         source.keepOriginal = keepOriginal;
         return source;
+    }
+
+    /** A new API source; its first fetch is due right away. */
+    public static DataSource apiSource(String ownerId, String name, String apiConfigJson, int refreshIntervalSeconds) {
+        DataSource source = new DataSource(ownerId, name, Type.API);
+        source.apiConfig = Objects.requireNonNull(apiConfigJson);
+        source.refreshIntervalSeconds = refreshIntervalSeconds;
+        source.nextRefreshAt = source.createdAt;
+        return source;
+    }
+
+    /** New connection settings: the next fetch starts from scratch and is due right away. */
+    public void updateApiConnection(String name, String apiConfigJson, int refreshIntervalSeconds) {
+        this.name = Objects.requireNonNull(name);
+        this.apiConfig = Objects.requireNonNull(apiConfigJson);
+        this.refreshIntervalSeconds = refreshIntervalSeconds;
+        this.etag = null;
+        this.contentHash = null;
+        this.consecutiveFailures = 0;
+        requestRefresh();
+    }
+
+    public void setApiSecret(String encrypted) {
+        this.apiSecret = encrypted;
+        touch();
+    }
+
+    public void requestRefresh() {
+        this.nextRefreshAt = Instant.now();
+        touch();
+    }
+
+    /**
+     * A successful fetch. {@code changed} means new data was stored; the caller has already
+     * replaced the data file and passes the new columns and row count.
+     */
+    public void refreshSucceeded(boolean changed, String hash, String newEtag, Instant now) {
+        this.lastRefreshAt = now;
+        this.lastRefreshStatus = changed ? RefreshStatus.CHANGED : RefreshStatus.UNCHANGED;
+        this.lastRefreshError = null;
+        this.consecutiveFailures = 0;
+        if (changed) {
+            this.lastChangedAt = now;
+            this.contentHash = hash;
+        }
+        if (newEtag != null) {
+            this.etag = newEtag.length() > 200 ? null : newEtag;
+        }
+        this.nextRefreshAt = now.plusSeconds(refreshIntervalSeconds);
+        touch();
+    }
+
+    /**
+     * A failed fetch. A source that never loaded becomes FAILED; a READY source keeps its last good
+     * data and shows the error. Retries back off: the interval doubles per failure, up to an hour
+     * (or the interval itself, if that is longer).
+     */
+    public void refreshFailed(String message, Instant now) {
+        String shortMessage = message.length() > 500 ? message.substring(0, 500) : message;
+        this.lastRefreshAt = now;
+        this.lastRefreshStatus = RefreshStatus.FAILED;
+        this.lastRefreshError = shortMessage;
+        this.consecutiveFailures++;
+        if (status != Status.READY) {
+            this.status = Status.FAILED;
+            this.errorMessage = shortMessage;
+        }
+        long base = refreshIntervalSeconds;
+        long cap = Math.max(base, 3600);
+        long delay = Math.min(cap, base << Math.min(consecutiveFailures, 20));
+        this.nextRefreshAt = now.plusSeconds(delay);
+        touch();
     }
 
     public void markReady(List<SourceColumn> detectedColumns, long rows) {
@@ -144,6 +254,17 @@ public class DataSource {
     public boolean isKeepOriginal() { return keepOriginal; }
     public String getErrorMessage() { return errorMessage; }
     public List<SourceColumn> getColumns() { return List.copyOf(columns); }
+    public String getApiConfig() { return apiConfig; }
+    public String getApiSecret() { return apiSecret; }
+    public Integer getRefreshIntervalSeconds() { return refreshIntervalSeconds; }
+    public Instant getNextRefreshAt() { return nextRefreshAt; }
+    public Instant getLastRefreshAt() { return lastRefreshAt; }
+    public RefreshStatus getLastRefreshStatus() { return lastRefreshStatus; }
+    public String getLastRefreshError() { return lastRefreshError; }
+    public Instant getLastChangedAt() { return lastChangedAt; }
+    public String getContentHash() { return contentHash; }
+    public String getEtag() { return etag; }
+    public int getConsecutiveFailures() { return consecutiveFailures; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 }

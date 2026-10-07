@@ -20,7 +20,7 @@ import java.util.Map;
  * Nested objects become dotted column names ("address.city"); arrays are kept as JSON text.
  * Records are streamed one at a time, so large files never sit fully in memory.
  */
-final class JsonFlattener {
+public final class JsonFlattener {
 
     private static final int MAX_NESTING = 5;
     private static final JsonMapper MAPPER = JsonMapper.builder().build();
@@ -53,6 +53,13 @@ final class JsonFlattener {
             throw new IngestionException("The JSON file contains no records.");
         }
         return rows;
+    }
+
+    /** One record flattened the same way as during conversion (for previews). */
+    public static ObjectNode flattenRecord(JsonNode record) {
+        ObjectNode flat = MAPPER.createObjectNode();
+        flatten("", record, flat, 0);
+        return flat;
     }
 
     private static void flatten(String prefix, JsonNode node, ObjectNode out, int depth) {

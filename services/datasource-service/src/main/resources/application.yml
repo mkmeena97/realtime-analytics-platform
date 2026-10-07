@@ -89,6 +89,18 @@ app:
     sandbox: true
     workers: ${INGEST_WORKERS:2}
     queue-capacity: 50
+  api-sources:
+    # Encrypts API credentials at rest: 32 random bytes, base64. Required; keep it safe and stable,
+    # because stored credentials cannot be read without it.
+    secret-key: ${DATASOURCE_SECRET_KEY:}
+    # Development only: allow API addresses on localhost and private networks.
+    allow-private-networks: ${API_SOURCES_ALLOW_PRIVATE_NETWORKS:false}
+    max-response-bytes: ${API_SOURCES_MAX_RESPONSE_BYTES:20971520}   # 20 MB
+    connect-timeout: 10s
+    request-timeout: 30s
+    scheduler-enabled: true
+    refresh-workers: ${API_SOURCES_REFRESH_WORKERS:2}
+    lease: 5m
   outbox:
     relay-enabled: true
     relay-interval-ms: 1000

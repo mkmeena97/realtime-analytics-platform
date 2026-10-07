@@ -91,10 +91,11 @@ public class IngestionWorker {
         }));
     }
 
-    private static Map<String, Object> readyData(DataSource source, List<SourceColumn> columns) {
+    /** Event payload describing a source's current data; shared with API refreshes. */
+    public static Map<String, Object> readyData(DataSource source, List<SourceColumn> columns) {
         Map<String, Object> data = new LinkedHashMap<>();
         data.put("name", source.getName());
-        data.put("format", source.getFileFormat().name());
+        data.put("format", source.getFileFormat() == null ? source.getType().name() : source.getFileFormat().name());
         data.put("rowCount", source.getRowCount());
         data.put("columns", columns.stream()
                 .map(c -> Map.of("name", c.getName(), "type", c.getDataType().name()))

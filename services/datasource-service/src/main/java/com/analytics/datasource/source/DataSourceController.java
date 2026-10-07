@@ -1,19 +1,16 @@
 package com.analytics.datasource.source;
 
 import com.analytics.common.security.CurrentUser;
-import com.analytics.datasource.ingest.IngestionException;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -100,12 +97,6 @@ public class DataSourceController {
         service.delete(CurrentUser.from(jwt).id(), id);
     }
 
-    /** Problems with the file itself: shown to the user so they can fix the file. */
-    @ExceptionHandler(IngestionException.class)
-    public ProblemDetail invalidFile(IngestionException e) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_ENTITY, e.getMessage());
-    }
-
     public record ColumnResponse(String name, ColumnType type) {
     }
 
@@ -113,20 +104,24 @@ public class DataSourceController {
                                      DataSource.FileFormat format, String originalFilename, Long sizeBytes,
                                      Long rowCount, boolean keepOriginal, boolean originalAvailable,
                                      String errorMessage, List<ColumnResponse> columns,
-                                     Instant createdAt, Instant updatedAt) {
+                                     Integer refreshIntervalSeconds, Instant lastRefreshAt, Instant nextRefreshAt,
+                                     DataSource.RefreshStatus lastRefreshStatus, String lastRefreshError,
+                                     Instant lastChangedAt, Instant createdAt, Instant updatedAt) {
 
-        static DataSourceResponse summary(DataSource s) {
+        public static DataSourceResponse summary(DataSource s) {
             return of(s, null);
         }
 
-        static DataSourceResponse detail(DataSource s) {
+        public static DataSourceResponse detail(DataSource s) {
             return of(s, s.getColumns().stream().map(c -> new ColumnResponse(c.getName(), c.getDataType())).toList());
         }
 
         private static DataSourceResponse of(DataSource s, List<ColumnResponse> columns) {
             return new DataSourceResponse(s.getId(), s.getName(), s.getType(), s.getStatus(), s.getFileFormat(),
                     s.getOriginalFilename(), s.getSizeBytes(), s.getRowCount(), s.isKeepOriginal(),
-                    s.isOriginalAvailable(), s.getErrorMessage(), columns, s.getCreatedAt(), s.getUpdatedAt());
+                    s.isOriginalAvailable(), s.getErrorMessage(), columns, s.getRefreshIntervalSeconds(),
+                    s.getLastRefreshAt(), s.getNextRefreshAt(), s.getLastRefreshStatus(), s.getLastRefreshError(),
+                    s.getLastChangedAt(), s.getCreatedAt(), s.getUpdatedAt());
         }
     }
 }

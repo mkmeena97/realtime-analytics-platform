@@ -43,7 +43,7 @@ public class StaleUploadSweeper {
     @Transactional
     public void sweep() {
         Instant cutoff = Instant.now().minus(maxAge);
-        for (DataSource source : repository.findAllByStatusAndUpdatedAtBefore(DataSource.Status.PENDING, cutoff)) {
+        for (DataSource source : repository.findAllByTypeAndStatusAndUpdatedAtBefore(DataSource.Type.FILE, DataSource.Status.PENDING, cutoff)) {
             source.markFailed("Processing was interrupted. Please upload the file again.");
             log.warn("Marked stale upload {} as failed", source.getId());
         }
