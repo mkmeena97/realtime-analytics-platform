@@ -160,7 +160,8 @@ All paths go through the gateway and need a signed-in session.
 - Any REST API that returns JSON, called with GET or POST, extra headers and one of: no
   authentication, bearer token, user name and password, or an API key in a header or the URL.
 - **Test connection** calls the API once and shows the columns and first rows. If the records path is
-  left empty, the largest list of records in the response is found automatically (e.g. `data.items`).
+  left empty, the largest list of records in the response is found automatically (e.g. `data.items`),
+  both when testing and on the first fetch, and the path found is saved with the connection.
 - Refreshed on a schedule from every 30 seconds to once a day. New data is stored only when it
   changed (the API's ETag, or a fingerprint of the records); a change publishes `DataSourceRefreshed`.
 - If a refresh fails, the last good data stays available, the reason is shown, and retries slow down

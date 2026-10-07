@@ -187,6 +187,24 @@ class ApiSourceIntegrationTest {
     }
 
     @Test
+    void anEmptyRecordsPathIsFoundOnTheFirstFetchAndRemembered() throws Exception {
+        String body = mvc.perform(post("/datasources/api").with(user("alice", "ANALYST"))
+                        .contentType(MediaType.APPLICATION_JSON).content(connection("Orders", "", 60)))
+                .andExpect(status().isAccepted())
+                .andReturn().getResponse().getContentAsString();
+        UUID id = UUID.fromString(JsonPath.read(body, "$.id"));
+
+        worker.refresh(id);
+
+        assertThat(repository.findById(id).orElseThrow().getRowCount()).isEqualTo(2);
+        mvc.perform(get("/datasources/{id}/api", id).with(user("alice", "ANALYST")))
+                .andExpect(jsonPath("$.recordsPath").value("data.items"));
+
+        worker.refresh(id);
+        assertThat(repository.findById(id).orElseThrow().getLastRefreshStatus()).isEqualTo(DataSource.RefreshStatus.UNCHANGED);
+    }
+
+    @Test
     void unchangedEtagSkipsTheDownload() throws Exception {
         API.answer("/orders", new TestApi.Answer(200, "{\"data\": {\"items\": [{\"id\": 1}]}}",
                 Map.of("ETag", "\"abc\"")));

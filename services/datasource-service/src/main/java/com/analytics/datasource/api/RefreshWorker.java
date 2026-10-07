@@ -71,8 +71,10 @@ public class RefreshWorker {
             // Start from scratch if nothing was loaded yet, or the stored data went missing.
             boolean hasData = source.getStatus() == DataSource.Status.READY
                     && Files.isRegularFile(storage.localPath(source.getOwnerId(), sourceId, StoredFile.DATA));
+            // An empty records path means "find the records"; the path found is remembered.
+            boolean findPath = config.recordsPath().isEmpty();
             ApiLoader.Loaded loaded = loader.load(config, secret, hasData ? source.getEtag() : null,
-                    hasData ? source.getContentHash() : null, false, 0, workDir);
+                    hasData ? source.getContentHash() : null, findPath, 0, workDir);
 
             if (!loaded.unchanged()) {
                 storage.put(source.getOwnerId(), sourceId, StoredFile.DATA, loaded.parquet());
@@ -80,6 +82,9 @@ public class RefreshWorker {
             tx.executeWithoutResult(status -> repository.findById(sourceId).ifPresentOrElse(current -> {
                 if (!Objects.equals(configJson, current.getApiConfig())) {
                     return; // edited meanwhile; the edit already asked for a new fetch
+                }
+                if (findPath && !loaded.recordsPath().isEmpty()) {
+                    current.rememberApiConfig(MAPPER.writeValueAsString(config.withRecordsPath(loaded.recordsPath())));
                 }
                 boolean changed = !loaded.unchanged();
                 if (changed) {

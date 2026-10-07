@@ -214,7 +214,7 @@ export default function ApiSourceDialog({ open, sourceId, onClose, onSaved }) {
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2}>
               <TextField label="Records path" value={form.recordsPath} onChange={set('recordsPath')} fullWidth
                 placeholder="e.g. data.items"
-                helperText="Where the list of records is in the response. Leave empty and test to find it." />
+                helperText="Where the list of records is in the response. Leave empty to find it automatically." />
               <TextField select label="Refresh" value={form.refreshIntervalSeconds} onChange={set('refreshIntervalSeconds')}
                 sx={{ minWidth: 200 }}>
                 {INTERVALS.map((i) => <MenuItem key={i.seconds} value={i.seconds}>{i.label}</MenuItem>)}

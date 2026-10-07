@@ -161,6 +161,12 @@ public class DataSource {
         requestRefresh();
     }
 
+    /** Stores the records path found automatically, without fetching again. */
+    public void rememberApiConfig(String apiConfigJson) {
+        this.apiConfig = Objects.requireNonNull(apiConfigJson);
+        touch();
+    }
+
     public void setApiSecret(String encrypted) {
         this.apiSecret = encrypted;
         touch();

@@ -30,6 +30,10 @@ public record ApiConfig(String url, Method method, List<Header> headers, String 
     public record Header(String name, String value) {
     }
 
+    public ApiConfig withRecordsPath(String path) {
+        return new ApiConfig(url, method, headers, body, path, authType, authName, username);
+    }
+
     public boolean needsSecret() {
         return authType != AuthType.NONE;
     }
