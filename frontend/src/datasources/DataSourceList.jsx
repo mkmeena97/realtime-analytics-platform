@@ -7,16 +7,24 @@ import {
 } from '@mui/material'
 import api from '../api/client.js'
 import { formatBytes } from './UploadDialog.jsx'
+import { intervalLabel, timeAgo } from './refreshFormat.js'
 
 function StatusChip({ source }) {
   if (source.status === 'PENDING') {
-    return <Chip size="small" icon={<CircularProgress size={12} />} label="Processing" />
+    return <Chip size="small" icon={<CircularProgress size={12} />} label={source.type === 'API' ? 'Connecting' : 'Processing'} />
   }
   if (source.status === 'FAILED') return <Chip size="small" color="error" label="Failed" />
   return <Chip size="small" color="success" label="Ready" />
 }
 
 function summary(source) {
+  if (source.type === 'API') {
+    const parts = ['API', intervalLabel(source.refreshIntervalSeconds)]
+    if (source.status === 'READY') parts.push(`${Number(source.rowCount).toLocaleString()} rows`)
+    if (source.lastChangedAt) parts.push(`data changed ${timeAgo(source.lastChangedAt)}`)
+    if (source.lastRefreshAt) parts.push(`checked ${timeAgo(source.lastRefreshAt)}`)
+    return parts.join(' · ')
+  }
   const parts = [source.format, formatBytes(source.sizeBytes)]
   if (source.status === 'READY') parts.push(`${Number(source.rowCount).toLocaleString()} rows`)
   if (source.originalAvailable) parts.push('original kept')
@@ -79,7 +87,22 @@ const CONFIRMATIONS = {
   },
 }
 
-export default function DataSourceList({ sources, canEdit, onChanged }) {
+function secondary(source) {
+  if (source.status === 'FAILED') return source.errorMessage
+  if (source.type === 'API' && source.status === 'READY' && source.lastRefreshStatus === 'FAILED') {
+    return (
+      <>
+        {summary(source)}
+        <Typography component="span" display="block" variant="body2" color="warning.main">
+          Last refresh failed: {source.lastRefreshError} Showing the last good data.
+        </Typography>
+      </>
+    )
+  }
+  return summary(source)
+}
+
+export default function DataSourceList({ sources, canEdit, onChanged, onEditApi = () => {} }) {
   const [menu, setMenu] = useState(null) // { anchor, source }
   const [confirm, setConfirm] = useState(null) // { kind, source }
   const [columnsOf, setColumnsOf] = useState(null)
@@ -99,6 +122,17 @@ export default function DataSourceList({ sources, canEdit, onChanged }) {
       setError('That did not work. Please try again.')
     } finally {
       setBusy(false)
+    }
+  }
+
+  const refreshNow = async (source) => {
+    setMenu(null)
+    setError('')
+    try {
+      await api.post(`/datasources/${source.id}/refresh`)
+      onChanged()
+    } catch {
+      setError('The refresh could not be started. Please try again.')
     }
   }
 
@@ -125,6 +159,9 @@ export default function DataSourceList({ sources, canEdit, onChanged }) {
                     </IconButton>
                   </Tooltip>
                 )}
+                {s.status === 'FAILED' && canEdit && s.type === 'API' && (
+                  <Button size="small" color="inherit" onClick={() => onEditApi(s)}>Edit</Button>
+                )}
                 {s.status === 'FAILED' && canEdit && (
                   <Button size="small" color="inherit" onClick={() => setConfirm({ kind: 'delete', source: s })}>Remove</Button>
                 )}
@@ -135,7 +172,7 @@ export default function DataSourceList({ sources, canEdit, onChanged }) {
               primary={s.status === 'READY'
                 ? <Link component={RouterLink} to={`/sources/${s.id}`} underline="hover">{s.name}</Link>
                 : s.name}
-              secondary={s.status === 'FAILED' ? s.errorMessage : summary(s)}
+              secondary={secondary(s)}
               secondaryTypographyProps={{ color: s.status === 'FAILED' ? 'error' : 'text.secondary' }}
               sx={{ pr: 22 }}
             />
@@ -149,6 +186,12 @@ export default function DataSourceList({ sources, canEdit, onChanged }) {
           <MenuItem component={RouterLink} to={`/charts/new?source=${menu?.source.id}`} onClick={() => setMenu(null)}>Create chart</MenuItem>
         )}
         <MenuItem onClick={() => { setColumnsOf(menu.source); setMenu(null) }}>View columns</MenuItem>
+        {canEdit && menu?.source.type === 'API' && (
+          <MenuItem onClick={() => refreshNow(menu.source)}>Refresh now</MenuItem>
+        )}
+        {canEdit && menu?.source.type === 'API' && (
+          <MenuItem onClick={() => { onEditApi(menu.source); setMenu(null) }}>Edit connection…</MenuItem>
+        )}
         {menu?.source.originalAvailable && (
           <MenuItem component="a" href={`/api/datasources/${menu.source.id}/original`} onClick={() => setMenu(null)}>
             Download original

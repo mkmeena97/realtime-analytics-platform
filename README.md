@@ -132,6 +132,10 @@ All paths go through the gateway and need a signed-in session.
 | GET | `/api/datasources/{id}/original` | Download the original file, if it was kept |
 | DELETE | `/api/datasources/{id}/original` | Permanently discard the kept original (Analyst, Admin) |
 | DELETE | `/api/datasources/{id}` | Delete a data source and its files (Analyst, Admin) |
+| POST | `/api/datasources/api/test` | Call an API once and preview its records; nothing is saved (Analyst, Admin) |
+| POST | `/api/datasources/api` | Connect an API as a data source (Analyst, Admin) |
+| GET, PUT | `/api/datasources/{id}/api` | Read or change an API connection; the secret is never returned (Analyst, Admin) |
+| POST | `/api/datasources/{id}/refresh` | Fetch an API again now instead of waiting for its schedule (Analyst, Admin) |
 | POST | `/api/analytics/sources/{id}/rows` | A page of rows with sorting, search and filters |
 | POST | `/api/analytics/sources/{id}/aggregate` | Grouped totals for charts and KPI cards |
 | GET | `/api/charts` | Your saved charts (optionally `?dataSourceId=`) |
@@ -150,3 +154,19 @@ All paths go through the gateway and need a signed-in session.
 - **Keeping the original is the user's choice** at upload time (off by default). A kept original can
   be downloaded or discarded later; once discarded it cannot be recovered.
 - Each conversion runs in a sandboxed DuckDB that can only see its own working folder.
+
+### API sources
+
+- Any REST API that returns JSON, called with GET or POST, extra headers and one of: no
+  authentication, bearer token, user name and password, or an API key in a header or the URL.
+- **Test connection** calls the API once and shows the columns and first rows. If the records path is
+  left empty, the largest list of records in the response is found automatically (e.g. `data.items`).
+- Refreshed on a schedule from every 30 seconds to once a day. New data is stored only when it
+  changed (the API's ETag, or a fingerprint of the records); a change publishes `DataSourceRefreshed`.
+- If a refresh fails, the last good data stays available, the reason is shown, and retries slow down
+  (double the interval per failure, up to an hour).
+- Tokens, passwords and keys are encrypted with AES-256-GCM using `DATASOURCE_SECRET_KEY` and are
+  never sent back to the browser. Changing that key makes saved credentials unreadable.
+- For safety, API addresses on localhost or private networks are refused. To test against an API on
+  your own computer, set `API_SOURCES_ALLOW_PRIVATE_NETWORKS=true` in `.env` (development only).
+- Limits: 20 MB per answer, 30 seconds per call, 100 connected APIs per user.

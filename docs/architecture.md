@@ -70,7 +70,13 @@ volume (read-only for analytics) in Docker, and object storage such as S3 in pro
    always filtered by the owner's Keycloak id; another user's record answers 404, the same as a missing one.
 7. **Logout** ends the gateway session and the Keycloak SSO session, which revokes the refresh tokens.
 8. **Rate limiting** at the gateway: 20 requests per second per user (burst 40), counted in Redis.
-9. **Isolation.** Each service has its own database login and cannot read other services' tables.
+9. **API sources.** Credentials are encrypted with AES-256-GCM (key `DATASOURCE_SECRET_KEY`, each value bound
+   to its data source) and never returned. Outgoing calls may only reach public addresses (no localhost,
+   private, link-local or metadata addresses), checked again on every redirect; credentials are not sent
+   to a different host after a redirect. Answers are capped in size and time, and error messages never
+   include the API's response. In production, also restrict the data source service's outbound traffic
+   at the network level, since a DNS answer can change between the check and the call.
+10. **Isolation.** Each service has its own database login and cannot read other services' tables.
    Health and metrics run on separate management ports that the gateway does not route.
 
 ## Events
@@ -82,9 +88,21 @@ so consumers ignore an `eventId` they have already handled.
 
 | Topic | Key | Event types | Published by |
 |---|---|---|---|
-| `datasource.events` | data source id | `DataSourceReady` (with columns and row count), `DataSourceDeleted`, `DataSourceOriginalDiscarded` | datasource-service; consumed by dashboard-service |
+| `datasource.events` | data source id | `DataSourceReady` (first data, with columns and row count), `DataSourceRefreshed` (an API source's data changed; same fields), `DataSourceDeleted`, `DataSourceOriginalDiscarded` | datasource-service; consumed by dashboard-service |
 
 Every event is a JSON envelope: `eventId`, `type`, `occurredAt`, `dataSourceId`, `ownerId`, `data`.
+
+## How an API source refreshes
+
+1. Every 5 seconds, each data source service instance claims the API sources that are due
+   (`FOR UPDATE SKIP LOCKED`), at most as many as its refresh pool can take. Claimed sources get a
+   5-minute lease, so a crashed instance's work is picked up again by another one.
+2. The worker calls the API (sending `If-None-Match` with the last ETag), finds the records, and
+   compares their SHA-256 fingerprint with the last one. Same data: nothing is stored or announced.
+3. Changed data is converted to Parquet exactly like an uploaded JSON file and replaces the old file
+   atomically, so the analytics service never reads a half-written file.
+4. The outcome is saved with the next due time, and `DataSourceReady` or `DataSourceRefreshed` goes
+   to Kafka through the outbox.
 
 ## Adding a new service
 
@@ -103,6 +121,7 @@ These are deployment settings, not code changes:
 - Serve everything over HTTPS and set `SESSION_COOKIE_SECURE=true`.
 - Run Keycloak with `start` (production mode) and its own hostname; add the production redirect URLs to the realm.
 - Turn on Kafka authentication and TLS (SASL_SSL) and Redis TLS.
-- Keep secrets in a secrets manager, not in `.env`.
+- Keep secrets in a secrets manager, not in `.env`. Back up `DATASOURCE_SECRET_KEY`: without it, saved API credentials cannot be used.
+- Leave `API_SOURCES_ALLOW_PRIVATE_NETWORKS=false` and block the data source service from reaching internal networks with an egress rule.
 - Set `TRACING_SAMPLING_PROBABILITY` to about 0.1 and send telemetry to a managed backend.
 - Update the frontend Content-Security-Policy `form-action` to the production Keycloak address.

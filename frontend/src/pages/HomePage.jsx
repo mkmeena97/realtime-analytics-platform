@@ -8,8 +8,10 @@ import { useAuth } from '../auth/AuthContext.jsx'
 import { canEditData, displayRoles } from '../auth/roles.js'
 import DataSourceList from '../datasources/DataSourceList.jsx'
 import UploadDialog from '../datasources/UploadDialog.jsx'
+import ApiSourceDialog from '../datasources/ApiSourceDialog.jsx'
 
 const POLL_MS = 2000
+const API_POLL_MS = 15000
 
 export default function HomePage() {
   const { user } = useAuth()
@@ -18,6 +20,7 @@ export default function HomePage() {
   const [loadError, setLoadError] = useState(false)
   const [uploadOpen, setUploadOpen] = useState(false)
   const [notice, setNotice] = useState('')
+  const [apiDialog, setApiDialog] = useState(null) // { sourceId } while open
 
   const load = useCallback(() => {
     api.get('/datasources')
@@ -34,6 +37,21 @@ export default function HomePage() {
     const timer = setInterval(load, POLL_MS)
     return () => clearInterval(timer)
   }, [processing, load])
+
+  // Connected APIs refresh on their own schedule; keep their status current.
+  const hasApis = sources?.some((s) => s.type === 'API')
+  useEffect(() => {
+    if (!hasApis || processing) return undefined
+    const timer = setInterval(load, API_POLL_MS)
+    return () => clearInterval(timer)
+  }, [hasApis, processing, load])
+
+  const apiSaved = (source) => {
+    const edited = Boolean(apiDialog?.sourceId)
+    setApiDialog(null)
+    setNotice(edited ? `"${source.name}" saved. Fetching the data again.` : `"${source.name}" connected. Fetching the data.`)
+    load()
+  }
 
   const uploaded = (source) => {
     setUploadOpen(false)
@@ -54,15 +72,23 @@ export default function HomePage() {
         <Paper sx={{ p: 3 }}>
           <Stack direction="row" alignItems="center" justifyContent="space-between" sx={{ mb: 2 }}>
             <Typography variant="h6" component="h2">Your data sources</Typography>
-            {canEdit && <Button variant="contained" onClick={() => setUploadOpen(true)}>Upload file</Button>}
+            {canEdit && (
+              <Stack direction="row" spacing={1}>
+                <Button variant="outlined" onClick={() => setApiDialog({ sourceId: null })}>Connect API</Button>
+                <Button variant="contained" onClick={() => setUploadOpen(true)}>Upload file</Button>
+              </Stack>
+            )}
           </Stack>
           {loadError && <Alert severity="error">Your data sources could not be loaded.</Alert>}
           {!loadError && sources === null && <Typography color="text.secondary">Loading…</Typography>}
           {!loadError && sources !== null && (
-            <DataSourceList sources={sources} canEdit={canEdit} onChanged={load} />
+            <DataSourceList sources={sources} canEdit={canEdit} onChanged={load}
+              onEditApi={(source) => setApiDialog({ sourceId: source.id })} />
           )}
         </Paper>
       </Stack>
+      <ApiSourceDialog open={Boolean(apiDialog)} sourceId={apiDialog?.sourceId ?? null}
+        onClose={() => setApiDialog(null)} onSaved={apiSaved} />
       <UploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} onUploaded={uploaded} />
       <Snackbar open={Boolean(notice)} autoHideDuration={4000} onClose={() => setNotice('')} message={notice} />
     </AppLayout>

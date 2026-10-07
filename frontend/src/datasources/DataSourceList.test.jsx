@@ -7,8 +7,10 @@ import DataSourceListComponent from './DataSourceList.jsx'
 const DataSourceList = (props) => <MemoryRouter><DataSourceListComponent {...props} /></MemoryRouter>
 
 const deleted = []
+const posted = []
 vi.mock('../api/client.js', () => ({
   default: {
+    post: (url) => { posted.push(url); return Promise.resolve({}) },
     get: () => Promise.resolve({ data: { columns: [{ name: 'region', type: 'TEXT' }, { name: 'amount', type: 'DECIMAL' }] } }),
     delete: (url) => { deleted.push(url); return Promise.resolve({}) },
   },
@@ -20,7 +22,35 @@ const ready = {
 const failed = { id: 'b2', name: 'Broken', status: 'FAILED', format: 'JSON', errorMessage: 'The file is not valid JSON.' }
 const pending = { id: 'c3', name: 'Big file', status: 'PENDING', format: 'EXCEL', sizeBytes: 5 * 1024 * 1024 }
 
+const apiReady = {
+  id: 'd4', name: 'Orders API', type: 'API', status: 'READY', rowCount: 42, refreshIntervalSeconds: 300,
+  lastRefreshAt: new Date().toISOString(), lastChangedAt: new Date().toISOString(),
+  lastRefreshStatus: 'FAILED', lastRefreshError: 'The API had an error (HTTP 503).',
+}
+
 describe('DataSourceList', () => {
+  it('shows the refresh schedule of an API and a failed refresh', () => {
+    render(<DataSourceList sources={[apiReady]} canEdit onChanged={() => {}} />)
+
+    expect(screen.getByText(/API · every 5 minutes · 42 rows · data changed just now · checked just now/)).toBeInTheDocument()
+    expect(screen.getByText(/Last refresh failed: The API had an error \(HTTP 503\)/)).toBeInTheDocument()
+  })
+
+  it('refreshes an API on request and opens its connection for editing', async () => {
+    const onChanged = vi.fn()
+    const onEditApi = vi.fn()
+    render(<DataSourceList sources={[apiReady]} canEdit onChanged={onChanged} onEditApi={onEditApi} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Orders API' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Refresh now' }))
+    await waitFor(() => expect(posted).toEqual(['/datasources/d4/refresh']))
+    expect(onChanged).toHaveBeenCalled()
+
+    await userEvent.click(screen.getByRole('button', { name: 'Actions for Orders API' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Edit connection…' }))
+    expect(onEditApi).toHaveBeenCalledWith(apiReady)
+  })
+
   it('shows status, size, rows and failure reasons', () => {
     render(<DataSourceList sources={[ready, failed, pending]} canEdit onChanged={() => {}} />)
 

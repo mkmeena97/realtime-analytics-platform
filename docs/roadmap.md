@@ -32,8 +32,8 @@ Dashboards built on external APIs update on their own when the data changes.
 
 | Work item | Weeks | Scope |
 |---|---|---|
-| API sources | 6-7 | Connector, test call, column mapping, and encrypted credentials. |
-| Redis cache and Sync Service | 7-8 | Scheduled refresh per source, change detection by content hash or ETag, retries. |
+| API sources | 6-7 | Connector, test call, column mapping, and encrypted credentials. **Done.** |
+| Scheduled refresh | 7-8 | Scheduled refresh per source, change detection by content hash or ETag, retries. **Done**, built into the data source service rather than a separate Sync Service. |
 | Live push to dashboards | 8-9 | WebSocket channel that sends recomputed chart data to open dashboards. |
 | Dashboard builder | 9-10 | Widgets, drag-and-resize layout built with react-grid-layout, saving and sharing. |
 | Filters, aggregations, and chart customization | 9-11 | Advanced aggregations, the remaining chart types, titles, colors, formats, Top N. |
