@@ -31,7 +31,7 @@ spring:
       file-size-threshold: 1MB   # larger uploads are buffered on disk, not in memory
 
   kafka:
-    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:6003}
     producer:
       acks: all
       properties:

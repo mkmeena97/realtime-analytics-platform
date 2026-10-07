@@ -32,7 +32,7 @@ Browser ──► Frontend (React, served by Vite in dev / Nginx in Docker)
 | realtime-service | — | Phase 2 | WebSocket push to open dashboards |
 | PostgreSQL | 5440 | Ready | One database and one login per service |
 | Redis | 6379 | Ready | Gateway sessions and rate limits now; data cache from Phase 2 |
-| Kafka | 9092 | Ready | Event bus between services |
+| Kafka | 6003 | Ready | Event bus between services |
 | Grafana (otel-lgtm) | 3001 | Ready | Traces, metrics and logs from every service |
 
 Services are added in the phase that first needs them. Service ports use 8065–8069 (gateway 8065,
