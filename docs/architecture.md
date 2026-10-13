@@ -24,12 +24,11 @@ Browser ──► Frontend (React, served by Vite in dev / Nginx in Docker)
 |---|---|---|---|
 | Keycloak | 8180 | Ready | Users, login, password policy, brute-force lockout, roles; later SSO, MFA, organizations |
 | api-gateway | 8065 | Ready | Login flow, session cookie, CSRF, token relay, routing, rate limiting, `/api/me` |
-| datasource-service | 8066 | Ready | File uploads, Parquet conversion, column detection, kept originals; API sources in Phase 2 |
-| sync-service | — | Phase 2 | Scheduled API refresh, change detection, publishes `datasource.changed` |
+| datasource-service | 8066 | Ready | File uploads, Parquet conversion, column detection, kept originals, API sources with scheduled refresh and change detection |
 | analytics-service | 8067 | Started | Table queries (paging, sorting, search, filters) with DuckDB on Parquet; chart aggregations next |
 | dashboard-service | 8068 | Started | Saved charts (own database); removes charts of deleted sources; dashboards, layouts and sharing in Phase 2 |
 | alert-service | — | Phase 3 | Alert rules, metric history, notifications, scheduled reports |
-| realtime-service | — | Phase 2 | WebSocket push to open dashboards |
+| realtime-service | 8069 | Ready | WebSocket at `/api/live`: tells each user's open pages when their data changed |
 | PostgreSQL | 5440 | Ready | One database and one login per service |
 | Redis | 6379 | Ready | Gateway sessions and rate limits now; data cache from Phase 2 |
 | Kafka | 6003 | Ready | Event bus between services |
@@ -88,7 +87,7 @@ so consumers ignore an `eventId` they have already handled.
 
 | Topic | Key | Event types | Published by |
 |---|---|---|---|
-| `datasource.events` | data source id | `DataSourceReady` (first data, with columns and row count), `DataSourceRefreshed` (an API source's data changed; same fields), `DataSourceDeleted`, `DataSourceOriginalDiscarded` | datasource-service; consumed by dashboard-service |
+| `datasource.events` | data source id | `DataSourceReady` (first data, with columns and row count), `DataSourceRefreshed` (an API source's data changed; same fields), `DataSourceFailed` (an upload or first API fetch failed), `DataSourceRefreshFailed` (a later API refresh failed; last data kept), `DataSourceDeleted`, `DataSourceOriginalDiscarded` | datasource-service; consumed by dashboard-service and realtime-service |
 
 Every event is a JSON envelope: `eventId`, `type`, `occurredAt`, `dataSourceId`, `ownerId`, `data`.
 
@@ -103,6 +102,21 @@ Every event is a JSON envelope: `eventId`, `type`, `occurredAt`, `dataSourceId`,
    atomically, so the analytics service never reads a half-written file.
 4. The outcome is saved with the next due time, and `DataSourceReady` or `DataSourceRefreshed` goes
    to Kafka through the outbox.
+
+## How live updates reach the browser
+
+1. Each open page holds one WebSocket to `/api/live`. The gateway checks the session, refuses
+   connections opened from other websites (Origin check), relays the user's access token, and forwards
+   the connection to the realtime service, which validates the token like any other service.
+2. Every realtime instance reads all `datasource.events` (its own consumer group) and sends a short
+   message (type, data source id, time, row count) to the open connections of the source's owner only.
+3. The page reloads the affected charts and tables through the normal API, so permissions and queries
+   stay in one place and nothing sensitive travels over the WebSocket.
+4. The realtime service closes a connection when its access token expires (code 4001). The page
+   reconnects at once with a fresh token and reloads its data, so nothing is missed, and a disabled
+   or signed-out user stops receiving updates within 5 minutes. Other drops reconnect with backoff.
+5. Limits: 10 connections per user and 5,000 per instance; slow clients are disconnected rather than
+   allowed to hold up others. Pings every 25 seconds keep idle connections alive through proxies.
 
 ## Adding a new service
 
@@ -122,6 +136,8 @@ These are deployment settings, not code changes:
 - Run Keycloak with `start` (production mode) and its own hostname; add the production redirect URLs to the realm.
 - Turn on Kafka authentication and TLS (SASL_SSL) and Redis TLS.
 - Keep secrets in a secrets manager, not in `.env`. Back up `DATASOURCE_SECRET_KEY`: without it, saved API credentials cannot be used.
+- Set `APP_ALLOWED_ORIGINS` to the public address of the app (live connections from other origins are refused).
+- If a load balancer sits in front, allow WebSocket upgrades on `/api/live` and an idle timeout above 30 seconds.
 - Leave `API_SOURCES_ALLOW_PRIVATE_NETWORKS=false` and block the data source service from reaching internal networks with an egress rule.
 - Set `TRACING_SAMPLING_PROBABILITY` to about 0.1 and send telemetry to a managed backend.
 - Update the frontend Content-Security-Policy `form-action` to the production Keycloak address.

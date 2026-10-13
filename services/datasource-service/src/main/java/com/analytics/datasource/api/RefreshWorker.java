@@ -19,6 +19,7 @@ import tools.jackson.databind.json.JsonMapper;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -112,7 +113,10 @@ public class RefreshWorker {
         try {
             tx.executeWithoutResult(status -> repository.findById(sourceId).ifPresent(current -> {
                 if (Objects.equals(configJson, current.getApiConfig())) {
+                    boolean wasReady = current.getStatus() == DataSource.Status.READY;
                     current.refreshFailed(message, Instant.now());
+                    events.publish(wasReady ? "DataSourceRefreshFailed" : "DataSourceFailed", sourceId,
+                            current.getOwnerId(), Map.of("name", current.getName()));
                 }
             }));
         } catch (OptimisticLockingFailureException e) {

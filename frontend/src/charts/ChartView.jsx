@@ -3,6 +3,7 @@ import { Alert, Box, CircularProgress, Typography, useTheme } from '@mui/materia
 import api from '../api/client.js'
 import EChart from './EChart.jsx'
 import { buildOption, formatNumber } from './chartOptions.js'
+import { useSourceVersion } from '../live/LiveContext.jsx'
 
 /** The request the analytics service expects for a chart's settings. */
 export function aggregateBody(config) {
@@ -34,6 +35,8 @@ export default function ChartView({ sourceId, type, config, height = 320 }) {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const body = useMemo(() => JSON.stringify(aggregateBody(config)), [config])
+  // Goes up when the source's data changes, so the chart redraws with the new data.
+  const dataVersion = useSourceVersion(sourceId)
 
   useEffect(() => {
     if (!sourceId) return undefined
@@ -46,7 +49,7 @@ export default function ChartView({ sourceId, type, config, height = 320 }) {
       })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [sourceId, body])
+  }, [sourceId, body, dataVersion])
 
   const option = useMemo(
     () => (result && type !== 'KPI' ? buildOption(type, result, theme.palette.mode) : null),

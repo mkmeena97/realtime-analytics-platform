@@ -83,6 +83,7 @@ public class IngestionWorker {
     private void fail(UUID sourceId, String message) {
         tx.executeWithoutResult(status -> repository.findById(sourceId).ifPresent(source -> {
             source.markFailed(message);
+            events.publish("DataSourceFailed", sourceId, source.getOwnerId(), Map.of("name", source.getName()));
             try {
                 storage.deleteAll(source.getOwnerId(), sourceId);
             } catch (Exception cleanup) {

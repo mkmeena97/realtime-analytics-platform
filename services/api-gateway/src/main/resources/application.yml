@@ -86,8 +86,24 @@ spring:
                     redis-rate-limiter.burstCapacity: 40
                     redis-rate-limiter.requestedTokens: 1
                     key-resolver: "#{@userKeyResolver}"
+            # Live updates (WebSocket). Only the opening handshake passes the rate limiter.
+            - id: realtime-service
+              uri: ${REALTIME_SERVICE_URL:http://localhost:8069}
+              predicates:
+                - Path=/api/live
+              filters:
+                - StripPrefix=1
+                - TokenRelay=
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 2
+                    redis-rate-limiter.burstCapacity: 10
+                    redis-rate-limiter.requestedTokens: 1
+                    key-resolver: "#{@userKeyResolver}"
 
 app:
+  # Browser origins allowed to open live (WebSocket) connections. Set to the public address in production.
+  allowed-origins: ${APP_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000,http://localhost:8065}
   keycloak:
     public-url: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180}
     realm: ${KEYCLOAK_REALM:analytics}

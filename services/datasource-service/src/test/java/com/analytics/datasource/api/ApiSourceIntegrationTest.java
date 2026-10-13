@@ -232,6 +232,7 @@ class ApiSourceIntegrationTest {
         assertThat(source.getLastRefreshError()).contains("HTTP 503");
         assertThat(source.getConsecutiveFailures()).isEqualTo(1);
         assertThat(source.getNextRefreshAt()).isCloseTo(Instant.now().plusSeconds(120), within(Duration.ofSeconds(10)));
+        assertThat(events(id)).containsExactly("DataSourceReady", "DataSourceRefreshFailed");
     }
 
     @Test
@@ -244,7 +245,7 @@ class ApiSourceIntegrationTest {
         DataSource source = repository.findById(id).orElseThrow();
         assertThat(source.getStatus()).isEqualTo(DataSource.Status.FAILED);
         assertThat(source.getErrorMessage()).contains("HTTP 401");
-        assertThat(events(id)).isEmpty();
+        assertThat(events(id)).containsExactly("DataSourceFailed");
     }
 
     @Test

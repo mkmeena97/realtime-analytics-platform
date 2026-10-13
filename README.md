@@ -26,6 +26,7 @@ services/
   datasource-service/     Uploads, Parquet conversion, data source metadata
   analytics-service/      Query engine (DuckDB): tables and chart aggregations
   dashboard-service/      Saved charts; dashboards next
+  realtime-service/       Live updates to open pages (WebSocket)
   Dockerfile              One image recipe for every service
 frontend/                 React app
 infra/
@@ -141,6 +142,7 @@ All paths go through the gateway and need a signed-in session.
 | GET | `/api/charts` | Your saved charts (optionally `?dataSourceId=`) |
 | POST | `/api/charts` | Save a chart (Analyst, Admin) |
 | GET, PUT, DELETE | `/api/charts/{id}` | Read, change (with `version`) or delete a chart |
+| GET (WebSocket) | `/api/live` | Live updates: tells open pages when their data changed |
 | POST | `/logout` | Sign out of the app and Keycloak |
 
 ### File uploads
@@ -171,3 +173,11 @@ All paths go through the gateway and need a signed-in session.
 - For safety, API addresses on localhost or private networks are refused. To test against an API on
   your own computer, set `API_SOURCES_ALLOW_PRIVATE_NETWORKS=true` in `.env` (development only).
 - Limits: 20 MB per answer, 30 seconds per call, 100 connected APIs per user.
+
+### Live updates
+
+Open pages keep one WebSocket connection (`/api/live`). When a data source's data changes (an upload
+finishes, or an API refresh finds new data), the owner's open charts, tables and source list reload by
+themselves, usually within a second. The **Live** dot in the top bar shows the connection; if it drops,
+the page reconnects automatically and reloads anything it may have missed. Only "what changed" is
+pushed; the data itself is always loaded through the normal, permission-checked API.

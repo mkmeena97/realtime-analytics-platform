@@ -5,6 +5,7 @@ import {
   TableContainer, TableHead, TablePagination, TableRow, TableSortLabel, TextField, Typography,
 } from '@mui/material'
 import api from '../api/client.js'
+import { useSourceVersion } from '../live/LiveContext.jsx'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { canEditData } from '../auth/roles.js'
 import AppLayout from '../layout/AppLayout.jsx'
@@ -30,6 +31,7 @@ export default function DataTablePage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const latestRequest = useRef(0)
+  const dataVersion = useSourceVersion(id)
 
   // Wait until the user stops typing before searching.
   useEffect(() => {
@@ -63,7 +65,7 @@ export default function DataTablePage() {
       .finally(() => {
         if (requestId === latestRequest.current) setLoading(false)
       })
-  }, [id, page, size, sort, search, filters])
+  }, [id, page, size, sort, search, filters, dataVersion])
 
   useEffect(() => { load() }, [load])
 

@@ -9,9 +9,11 @@ import { canEditData, displayRoles } from '../auth/roles.js'
 import DataSourceList from '../datasources/DataSourceList.jsx'
 import UploadDialog from '../datasources/UploadDialog.jsx'
 import ApiSourceDialog from '../datasources/ApiSourceDialog.jsx'
+import { useLiveEvents } from '../live/LiveContext.jsx'
 
 const POLL_MS = 2000
-const API_POLL_MS = 15000
+// Live updates keep the list current; this slower poll is only a safety net.
+const API_POLL_MS = 60000
 
 export default function HomePage() {
   const { user } = useAuth()
@@ -29,6 +31,11 @@ export default function HomePage() {
   }, [])
 
   useEffect(() => { load() }, [load])
+
+  // Any change to a data source (ready, refreshed, failed, deleted) or a reconnect: reload the list.
+  useLiveEvents((event) => {
+    if (event.type === 'Resync' || event.type.startsWith('DataSource')) load()
+  })
 
   // While any file is still being processed, refresh the list until it is ready or failed.
   const processing = sources?.some((s) => s.status === 'PENDING')

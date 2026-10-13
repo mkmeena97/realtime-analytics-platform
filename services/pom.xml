@@ -24,6 +24,7 @@
         <module>datasource-service</module>
         <module>analytics-service</module>
         <module>dashboard-service</module>
+        <module>realtime-service</module>
     </modules>
 
     <properties>

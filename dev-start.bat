@@ -63,6 +63,7 @@ call :port_free 8065 "API Gateway" || goto :fail
 call :port_free 8066 "Data Source Service" || goto :fail
 call :port_free 8067 "Analytics Service" || goto :fail
 call :port_free 8068 "Dashboard Service" || goto :fail
+call :port_free 8069 "Realtime Service" || goto :fail
 call :port_free 5173 "Frontend" || goto :fail
 echo   OK
 
@@ -119,6 +120,7 @@ start "analytics-gateway" cmd /k "title analytics-gateway && cd /d "%ROOT%servic
 start "analytics-datasource" cmd /k "title analytics-datasource && cd /d "%ROOT%services" && mvn -pl datasource-service spring-boot:run"
 start "analytics-query" cmd /k "title analytics-query && cd /d "%ROOT%services" && mvn -pl analytics-service spring-boot:run"
 start "analytics-dashboard" cmd /k "title analytics-dashboard && cd /d "%ROOT%services" && mvn -pl dashboard-service spring-boot:run"
+start "analytics-realtime" cmd /k "title analytics-realtime && cd /d "%ROOT%services" && mvn -pl realtime-service spring-boot:run"
 start "analytics-frontend" cmd /k "title analytics-frontend && cd /d "%ROOT%frontend" && npm.cmd run dev"
 
 echo [6/6] Waiting for everything to respond...
@@ -126,6 +128,7 @@ call :wait_http "http://localhost:9065/actuator/health" "API Gateway" || goto :f
 call :wait_http "http://localhost:9066/actuator/health" "Data Source Service" || goto :fail
 call :wait_http "http://localhost:9067/actuator/health" "Analytics Service" || goto :fail
 call :wait_http "http://localhost:9068/actuator/health" "Dashboard Service" || goto :fail
+call :wait_http "http://localhost:9069/actuator/health" "Realtime Service" || goto :fail
 call :wait_http "http://localhost:5173" "Frontend" || goto :fail
 
 echo.

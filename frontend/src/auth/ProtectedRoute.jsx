@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router-dom'
 import { Alert, Box, CircularProgress } from '@mui/material'
 import { useAuth } from './AuthContext.jsx'
+import { LiveProvider } from '../live/LiveContext.jsx'
 
 export default function ProtectedRoute() {
   const { user, error } = useAuth()
@@ -19,5 +20,5 @@ export default function ProtectedRoute() {
       </Box>
     )
   }
-  return <Outlet />
+  return <LiveProvider><Outlet /></LiveProvider>
 }

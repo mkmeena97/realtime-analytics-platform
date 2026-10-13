@@ -160,6 +160,7 @@ services:
       DATASOURCE_SERVICE_URL: http://datasource-service:8066
       ANALYTICS_SERVICE_URL: http://analytics-service:8067
       DASHBOARD_SERVICE_URL: http://dashboard-service:8068
+      REALTIME_SERVICE_URL: http://realtime-service:8069
       OTLP_ENDPOINT: http://observability:4318
     depends_on:
       redis:
@@ -232,6 +233,24 @@ services:
     depends_on:
       db-setup:
         condition: service_completed_successfully
+      kafka:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  realtime-service:
+    profiles: ["app"]
+    build:
+      context: ./services
+      args:
+        MODULE: realtime-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8180
+      OTLP_ENDPOINT: http://observability:4318
+    depends_on:
       kafka:
         condition: service_healthy
       keycloak:

@@ -1,0 +1,70 @@
+server:
+  port: ${REALTIME_SERVICE_PORT:8069}
+  error:
+    include-stacktrace: never
+    include-message: never
+  # Give open live connections a moment to close cleanly on shutdown.
+  shutdown: graceful
+
+spring:
+  application:
+    name: realtime-service
+  config:
+    import:
+      - optional:file:./.env[.properties]
+      - optional:file:../.env[.properties]
+      - optional:file:../../.env[.properties]
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:6003}
+    consumer:
+      # Every instance must see every event (each holds different browser connections), so each
+      # instance uses its own consumer group and starts from new events only.
+      group-id: realtime-${random.uuid}
+      auto-offset-reset: latest
+      enable-auto-commit: true
+    listener:
+      # The topic is created by the data source service; keep running until it exists.
+      missing-topics-fatal: false
+
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:analytics}/protocol/openid-connect/certs
+          issuer-uri: ${KEYCLOAK_PUBLIC_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:analytics}
+          audiences: analytics-api
+
+app:
+  live:
+    # Pages may only open live connections from these addresses (protects against other sites
+    # using a signed-in user's browser). Set APP_ALLOWED_ORIGINS to the public address in production.
+    allowed-origins: ${APP_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000,http://localhost:8065}
+    max-connections-per-user: 10
+    max-connections: 5000
+    ping-interval: 25s
+
+management:
+  server:
+    port: ${REALTIME_MANAGEMENT_PORT:9069}
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      show-details: never
+  tracing:
+    sampling:
+      probability: ${TRACING_SAMPLING_PROBABILITY:0.1}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTLP_ENDPOINT:http://localhost:4318}/v1/traces
+  otlp:
+    metrics:
+      export:
+        url: ${OTLP_ENDPOINT:http://localhost:4318}/v1/metrics

@@ -13,6 +13,7 @@ export default defineConfig({
     port: 5173,
     strictPort: true,
     proxy: {
+      '/api/live': { ...gateway, ws: true },
       '/api': gateway,
       '/oauth2': gateway,
       '/login/oauth2': gateway,
