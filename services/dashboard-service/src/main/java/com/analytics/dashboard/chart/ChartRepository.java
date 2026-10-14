@@ -19,6 +19,8 @@ public interface ChartRepository extends JpaRepository<Chart, UUID> {
 
     long countByOwnerId(String ownerId);
 
+    List<Chart> findAllByOwnerIdAndIdIn(String ownerId, java.util.Collection<UUID> ids);
+
     @Modifying
     @Query("DELETE FROM Chart c WHERE c.ownerId = :ownerId AND c.dataSourceId = :dataSourceId")
     int deleteAllForSource(@Param("ownerId") String ownerId, @Param("dataSourceId") UUID dataSourceId);

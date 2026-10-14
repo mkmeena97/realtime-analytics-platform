@@ -63,7 +63,7 @@ spring:
             - id: dashboard-service
               uri: ${DASHBOARD_SERVICE_URL:http://localhost:8068}
               predicates:
-                - Path=/api/charts, /api/charts/**
+                - Path=/api/charts, /api/charts/**, /api/dashboards, /api/dashboards/**
               filters:
                 - StripPrefix=1
                 - TokenRelay=

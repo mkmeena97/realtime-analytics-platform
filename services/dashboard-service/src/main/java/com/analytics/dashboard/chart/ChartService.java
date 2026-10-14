@@ -114,7 +114,7 @@ public class ChartService {
         return charts.findByIdAndOwnerId(id, ownerId).orElseThrow(() -> new NotFoundException("Chart not found."));
     }
 
-    private static ChartResponse toResponse(Chart chart) {
+    public static ChartResponse toResponse(Chart chart) {
         return new ChartResponse(chart.getId(), chart.getName(), chart.getDataSourceId(), chart.getType(),
                 JSON.readValue(chart.getConfig(), ChartConfig.class), chart.getCreatedAt(), chart.getUpdatedAt(),
                 chart.getVersion());
