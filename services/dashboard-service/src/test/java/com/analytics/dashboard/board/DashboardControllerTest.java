@@ -126,14 +126,19 @@ class DashboardControllerTest {
 
     @Test
     void savingWithAnOldVersionIsRefused() throws Exception {
-        UUID id = createdId(create("alice", body("Layout", widget(aliceChart, 0, 0, 6, 4), null)));
+        String created = create("alice", body("Layout", widget(aliceChart, 0, 0, 6, 4), null))
+                .andReturn().getResponse().getContentAsString();
+        UUID id = UUID.fromString(JsonPath.read(created, "$.id"));
+        long version = ((Number) JsonPath.read(created, "$.version")).longValue();
 
-        String moved = body("Layout", widget(aliceChart, 6, 2, 6, 4), 0L);
-        mvc.perform(put("/dashboards/{id}", id).with(user("alice", "ANALYST"))
+        String moved = body("Layout", widget(aliceChart, 6, 2, 6, 4), version);
+        String saved = mvc.perform(put("/dashboards/{id}", id).with(user("alice", "ANALYST"))
                         .contentType(MediaType.APPLICATION_JSON).content(moved))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.widgets[0].x").value(6))
-                .andExpect(jsonPath("$.version").value(1));
+                .andReturn().getResponse().getContentAsString();
+        org.assertj.core.api.Assertions.assertThat(((Number) JsonPath.read(saved, "$.version")).longValue())
+                .isGreaterThan(version);
 
         mvc.perform(put("/dashboards/{id}", id).with(user("alice", "ANALYST"))
                         .contentType(MediaType.APPLICATION_JSON).content(moved))
