@@ -38,6 +38,7 @@ export default function AppLayout({ children, maxWidth = 'lg' }) {
           <Box component="nav" aria-label="Main" sx={{ flexGrow: 1, display: 'flex', gap: 1 }}>
             <Button color="inherit" component={RouterLink} to="/">Data sources</Button>
             <Button color="inherit" component={RouterLink} to="/charts">Charts</Button>
+            <Button color="inherit" component={RouterLink} to="/dashboards">Dashboards</Button>
           </Box>
           <LiveIndicator />
           <Typography sx={{ mr: 2 }}>{user.name}</Typography>

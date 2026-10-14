@@ -4,6 +4,8 @@ import DataTablePage from './table/DataTablePage.jsx'
 import ChartsPage from './charts/ChartsPage.jsx'
 import ChartBuilderPage from './charts/ChartBuilderPage.jsx'
 import ProtectedRoute from './auth/ProtectedRoute.jsx'
+import DashboardsPage from './dashboards/DashboardsPage.jsx'
+import DashboardPage from './dashboards/DashboardPage.jsx'
 
 export default function App() {
   return (
@@ -14,6 +16,8 @@ export default function App() {
         <Route path="/charts" element={<ChartsPage />} />
         <Route path="/charts/new" element={<ChartBuilderPage />} />
         <Route path="/charts/:id" element={<ChartBuilderPage />} />
+        <Route path="/dashboards" element={<DashboardsPage />} />
+        <Route path="/dashboards/:id" element={<DashboardPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>

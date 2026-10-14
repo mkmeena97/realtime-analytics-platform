@@ -25,7 +25,7 @@ services/
   api-gateway/            Login, session cookie, routing, rate limits
   datasource-service/     Uploads, Parquet conversion, data source metadata
   analytics-service/      Query engine (DuckDB): tables and chart aggregations
-  dashboard-service/      Saved charts; dashboards next
+  dashboard-service/      Saved charts and dashboards
   realtime-service/       Live updates to open pages (WebSocket)
   Dockerfile              One image recipe for every service
 frontend/                 React app
@@ -142,6 +142,9 @@ All paths go through the gateway and need a signed-in session.
 | GET | `/api/charts` | Your saved charts (optionally `?dataSourceId=`) |
 | POST | `/api/charts` | Save a chart (Analyst, Admin) |
 | GET, PUT, DELETE | `/api/charts/{id}` | Read, change (with `version`) or delete a chart |
+| GET | `/api/dashboards` | Your dashboards |
+| POST | `/api/dashboards` | Create a dashboard (Analyst, Admin) |
+| GET, PUT, DELETE | `/api/dashboards/{id}` | Read a dashboard with its charts; save its layout (with `version`); delete it |
 | GET (WebSocket) | `/api/live` | Live updates: tells open pages when their data changed |
 | POST | `/logout` | Sign out of the app and Keycloak |
 
@@ -173,6 +176,17 @@ All paths go through the gateway and need a signed-in session.
 - For safety, API addresses on localhost or private networks are refused. To test against an API on
   your own computer, set `API_SOURCES_ALLOW_PRIVATE_NETWORKS=true` in `.env` (development only).
 - Limits: 20 MB per answer, 30 seconds per call, 100 connected APIs per user.
+
+### Dashboards
+
+- A dashboard is a page of your saved charts on a 12-column grid. **Edit layout** lets you add charts,
+  drag them by ⠿, resize them by the corner, and remove them; **Save** stores the layout.
+- Everything also works with the keyboard: Tab to a chart, arrow keys to move it, Shift + arrow keys
+  to resize it. On narrow screens the charts are shown one under another.
+- Charts on a dashboard update live like everywhere else. Deleting a chart (or its data source)
+  removes it from every dashboard.
+- If the same dashboard was saved in another window meanwhile, saving is refused instead of
+  overwriting it. Up to 30 charts per dashboard and 200 dashboards per user.
 
 ### Live updates
 
