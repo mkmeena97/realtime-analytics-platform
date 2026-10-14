@@ -48,8 +48,9 @@ describe('DashboardPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Edit layout' }))
     await userEvent.click(screen.getByRole('button', { name: 'Add chart' }))
     await userEvent.click(await screen.findByText('Revenue by region'))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 
-    const kpi = screen.getByRole('group', { name: 'Total revenue' })
+    const kpi = await screen.findByRole('group', { name: 'Total revenue' })
     kpi.focus()
     await userEvent.keyboard('{ArrowRight}{ArrowRight}')
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
