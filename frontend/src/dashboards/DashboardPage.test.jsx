@@ -24,6 +24,7 @@ vi.mock('../api/client.js', () => ({
       return Promise.resolve({ data: { ...dashboard, ...body, version: 4, widgets: body.widgets, charts: [revenue, byRegion] } })
     },
   },
+  logout: () => {},
 }))
 
 const show = () => render(

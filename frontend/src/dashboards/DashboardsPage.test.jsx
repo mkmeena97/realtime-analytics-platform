@@ -15,6 +15,7 @@ vi.mock('../api/client.js', () => ({
     post: (url, body) => { posts.push({ url, body }); return Promise.resolve({ data: { id: 'd2', name: body.name } }) },
     delete: () => Promise.resolve({}),
   },
+  logout: () => {},
 }))
 
 function Where() {
