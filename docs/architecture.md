@@ -27,16 +27,17 @@ Browser ──► Frontend (React, served by Vite in dev / Nginx in Docker)
 | datasource-service | 8066 | Ready | File uploads, Parquet conversion, column detection, kept originals, API sources with scheduled refresh and change detection |
 | analytics-service | 8067 | Started | Table queries (paging, sorting, search, filters) with DuckDB on Parquet; chart aggregations next |
 | dashboard-service | 8068 | Started | Saved charts (own database); removes charts of deleted sources; dashboards, layouts and sharing in Phase 2 |
-| alert-service | — | Phase 3 | Alert rules, metric history, notifications, scheduled reports |
+| alert-service | 5050 (planned) | Phase 3 | Alert rules, metric history, notifications, scheduled reports |
 | realtime-service | 8069 | Ready | WebSocket at `/api/live`: tells each user's open pages when their data changed |
 | PostgreSQL | 5440 | Ready | One database and one login per service |
 | Redis | 6379 | Ready | Gateway sessions and rate limits now; data cache from Phase 2 |
 | Kafka | 6003 | Ready | Event bus between services |
 | Grafana (otel-lgtm) | 3001 | Ready | Traces, metrics and logs from every service |
 
-Services are added in the phase that first needs them. Service ports use 8065–8069 (gateway 8065,
-datasource 8066, then 8067, 8068, 8069 for the next services). Each service's health endpoint runs on a
-separate management port: the service port plus 1000 (9065, 9066, ...).
+Services are added in the phase that first needs them. Service ports 8065–8069 are taken (gateway
+8065, datasource 8066, analytics 8067, dashboard 8068, realtime 8069); the next services use 5050,
+5051, ... (the alert service gets 5050). Each service's health endpoint runs on a separate management
+port: the service port plus 1000 (9065 ... 9069, then 6050, 6051, ...).
 
 ## How a table query flows
 
