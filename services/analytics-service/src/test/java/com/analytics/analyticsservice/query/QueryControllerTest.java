@@ -255,6 +255,34 @@ class QueryControllerTest {
     }
 
     @Test
+    void splittingIntoSeriesKeepsTheLargestAndCombinesTheRestIntoOther() throws Exception {
+        // Even orders are North or East, odd ones South, West or no region.
+        aggregate("""
+                {"dimension": {"column": "delivered"}, "breakdown": {"column": "region"}, "breakdownLimit": 2,
+                 "measures": [{"aggregation": "COUNT"}], "sort": "LABEL_ASC",
+                 "display": {"stacked": true}}""")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.breakdown.column").value("region"))
+                .andExpect(jsonPath("$.totalGroups").value(2))
+                .andExpect(jsonPath("$.rows", hasSize(3)))
+                .andExpect(jsonPath("$.rows[0]").value(contains(false, "Other", 50)))
+                .andExpect(jsonPath("$.rows[1]").value(contains(true, "East", 25)))
+                .andExpect(jsonPath("$.rows[2]").value(contains(true, "North", 25)));
+    }
+
+    @Test
+    void seriesSplitsNeedOneValueAndADifferentColumn() throws Exception {
+        aggregate("""
+                {"dimension": {"column": "region"}, "breakdown": {"column": "delivered"},
+                 "measures": [{"aggregation": "COUNT"}, {"column": "revenue", "aggregation": "SUM"}]}""")
+                .andExpect(status().isBadRequest());
+        aggregate("""
+                {"dimension": {"column": "region"}, "breakdown": {"column": "region"},
+                 "measures": [{"aggregation": "COUNT"}]}""")
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
     void sumPerRegionSortedByValueWithEmptyRegionAsItsOwnGroup() throws Exception {
         aggregate("""
                 {"dimension": {"column": "region"},

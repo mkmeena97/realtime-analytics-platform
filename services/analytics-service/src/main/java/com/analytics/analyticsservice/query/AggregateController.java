@@ -37,17 +37,21 @@ public class AggregateController {
         boolean grouped = built.shape().dimension() != null;
         long groups = grouped ? page.totalRows() : 1;
         return new AggregateResponse(source.info().id(), source.info().name(), built.shape().dimension(),
-                built.shape().measures(), page.rows(), groups, grouped && groups > page.rows().size());
+                built.shape().measures(), built.shape().breakdown(), page.rows(), groups,
+                grouped && groups > request.limit());
     }
 
     /**
      * @param rows        one row per group: [dimension value, measure 1, measure 2, ...], or just the
-     *                    measures when there is no dimension
+     *                    measures when there is no dimension; with a breakdown, one row per group and
+     *                    series: [dimension value, series name, value]
+     * @param breakdown   the column the series come from, or null
      * @param totalGroups how many groups exist in total
      * @param truncated   true when more groups exist than were returned (see the request's limit)
      */
     public record AggregateResponse(UUID sourceId, String sourceName, AggregateQueryBuilder.DimensionInfo dimension,
-                                    List<AggregateQueryBuilder.MeasureInfo> measures, List<List<Object>> rows,
+                                    List<AggregateQueryBuilder.MeasureInfo> measures,
+                                    AggregateQueryBuilder.DimensionInfo breakdown, List<List<Object>> rows,
                                     long totalGroups, boolean truncated) {
     }
 }

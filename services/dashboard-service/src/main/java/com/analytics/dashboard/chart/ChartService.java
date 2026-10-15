@@ -89,14 +89,32 @@ public class ChartService {
 
     /** Rules each chart type needs to be drawable. */
     static void checkShape(Chart.Type type, ChartConfig config) {
+        boolean grouped = config.dimension() != null;
+        boolean split = config.breakdown() != null;
+        int measures = config.measures().size();
         String problem = switch (type) {
-            case KPI -> config.dimension() != null ? "A KPI card shows one total, so it cannot have a \"group by\" column."
-                    : config.measures().size() != 1 ? "A KPI card shows exactly one value." : null;
-            case PIE -> config.dimension() == null ? "A pie chart needs a column to split by."
-                    : config.measures().size() != 1 ? "A pie chart shows exactly one value per slice." : null;
-            case BAR, LINE -> config.dimension() == null ? "Choose a column for the " + (type == Chart.Type.BAR
-                    ? "bars" : "line") + " to group by." : null;
+            case KPI -> grouped ? "A KPI card shows one total, so it cannot have a \"group by\" column."
+                    : measures != 1 ? "A KPI card shows exactly one value." : null;
+            case PIE -> !grouped ? "A pie chart needs a column to split by."
+                    : measures != 1 ? "A pie chart shows exactly one value per slice." : null;
+            case SCATTER -> !grouped ? "A scatter chart needs a column whose values become the points."
+                    : measures != 2 ? "A scatter chart needs exactly two values: one across, one up." : null;
+            case BAR, LINE, AREA -> !grouped ? "Choose a column for the " + switch (type) {
+                case BAR -> "bars";
+                case LINE -> "line";
+                default -> "area";
+            } + " to group by." : null;
+            case TABLE -> null;
         };
+        if (problem == null && split) {
+            if (type != Chart.Type.BAR && type != Chart.Type.LINE && type != Chart.Type.AREA) {
+                problem = "Only bar, line and area charts can be split into series.";
+            } else if (measures != 1) {
+                problem = "Splitting into series works with exactly one value.";
+            } else if (config.breakdown().column().equals(config.dimension().column())) {
+                problem = "Split by a different column than the one you group by.";
+            }
+        }
         if (problem != null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, problem);
         }

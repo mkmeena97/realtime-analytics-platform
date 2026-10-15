@@ -16,7 +16,7 @@ import java.util.UUID;
 @Table(name = "charts")
 public class Chart {
 
-    public enum Type { BAR, LINE, PIE, KPI }
+    public enum Type { BAR, LINE, AREA, PIE, KPI, SCATTER, TABLE }
 
     @Id
     private UUID id;

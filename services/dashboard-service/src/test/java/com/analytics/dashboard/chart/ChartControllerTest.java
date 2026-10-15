@@ -114,6 +114,51 @@ class ChartControllerTest {
     }
 
     @Test
+    void stackedChartsKeepTheirSplitAndDisplaySettings() throws Exception {
+        String stacked = """
+                {"name": "Revenue by month and region", "dataSourceId": "%s", "type": "AREA",
+                 "config": {"dimension": {"column": "day", "granularity": "MONTH"}, "breakdown": {"column": "region"},
+                            "breakdownLimit": 5, "measures": [{"column": "revenue", "aggregation": "SUM"}],
+                            "display": {"stacked": true, "numberFormat": "CURRENCY", "currency": "INR", "decimals": 0,
+                                        "legend": "SHOW", "valueAxisTitle": "Revenue"}}}""".formatted(SALES);
+        String id = createdId(stacked);
+
+        mvc.perform(get("/charts/{id}", id).with(alice()))
+                .andExpect(jsonPath("$.type").value("AREA"))
+                .andExpect(jsonPath("$.config.breakdown.column").value("region"))
+                .andExpect(jsonPath("$.config.breakdownLimit").value(5))
+                .andExpect(jsonPath("$.config.display.stacked").value(true))
+                .andExpect(jsonPath("$.config.display.currency").value("INR"))
+                .andExpect(jsonPath("$.config.display.horizontal").value(false))
+                .andExpect(jsonPath("$.config.display.valueAxisTitle").value("Revenue"));
+    }
+
+    @Test
+    void eachChartTypeGetsTheShapeItNeeds() throws Exception {
+        String scatterOneValue = """
+                {"name": "x", "dataSourceId": "%s", "type": "SCATTER",
+                 "config": {"dimension": {"column": "region"}, "measures": [{"column": "revenue", "aggregation": "SUM"}]}}"""
+                .formatted(SALES);
+        create(scatterOneValue, alice()).andExpect(status().isBadRequest());
+
+        String pieSplit = """
+                {"name": "x", "dataSourceId": "%s", "type": "PIE",
+                 "config": {"dimension": {"column": "region"}, "breakdown": {"column": "channel"},
+                            "measures": [{"column": "revenue", "aggregation": "SUM"}]}}""".formatted(SALES);
+        create(pieSplit, alice()).andExpect(status().isBadRequest());
+
+        String table = """
+                {"name": "Top regions", "dataSourceId": "%s", "type": "TABLE",
+                 "config": {"dimension": {"column": "region"},
+                            "measures": [{"column": "revenue", "aggregation": "SUM"}, {"aggregation": "COUNT"}]}}"""
+                .formatted(SALES);
+        create(table, alice()).andExpect(status().isCreated());
+
+        String badColour = BAR.replace("\"measures\"", "\"display\": {\"colorIndex\": 12}, \"measures\"");
+        create(badColour, alice()).andExpect(status().isBadRequest());
+    }
+
+    @Test
     void otherUsersCannotSeeOrChangeAChart() throws Exception {
         String id = createdId(BAR);
         JwtRequestPostProcessor bob = user("bob", "ANALYST");

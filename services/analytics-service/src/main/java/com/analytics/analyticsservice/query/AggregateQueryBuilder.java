@@ -22,8 +22,17 @@ public final class AggregateQueryBuilder {
     }
 
     /** What the chart needs to label its axes and legend. */
-    public record Shape(DimensionInfo dimension, List<MeasureInfo> measures) {
+    public record Shape(DimensionInfo dimension, List<MeasureInfo> measures, DimensionInfo breakdown) {
+
+        public Shape(DimensionInfo dimension, List<MeasureInfo> measures) {
+            this(dimension, measures, null);
+        }
     }
+
+    /** Series beyond the breakdown limit are combined under this name. */
+    public static final String OTHER = "Other";
+    /** Empty breakdown values get this name, matching the label the frontend shows for empty groups. */
+    public static final String EMPTY = "(empty)";
 
     public record DimensionInfo(String column, ColumnType type, Granularity granularity) {
     }
@@ -70,6 +79,11 @@ public final class AggregateQueryBuilder {
             case LABEL_DESC -> "1 DESC NULLS LAST";
         };
 
+        DimensionInfo dimInfo = new DimensionInfo(dimColumn.name(), dimColumn.type(), granularity);
+        if (request.breakdown() != null) {
+            return withBreakdown(request, known, from, where, params, dim, dimColumn, measureSql, measureInfo, dimInfo);
+        }
+
         String countSql = "SELECT count(*) FROM (SELECT " + dim + from + where + " GROUP BY 1)";
         String dataSql = "SELECT " + String.join(", ", select) + from + where
                 + " GROUP BY 1 ORDER BY " + order + " LIMIT ?";
@@ -77,7 +91,52 @@ public final class AggregateQueryBuilder {
         dataParams.add((long) request.limit());
         PreparedQuery query = new PreparedQuery(countSql, List.copyOf(params), dataSql, List.copyOf(dataParams),
                 select.size());
-        return new Built(query, new Shape(new DimensionInfo(dimColumn.name(), dimColumn.type(), granularity), measureInfo));
+        return new Built(query, new Shape(dimInfo, measureInfo));
+    }
+
+    /**
+     * Groups by the dimension and a second column. Rows are [group, series, value]. The groups are the
+     * same as without a breakdown (top {@code limit} by total, or by label); the series are the
+     * {@code breakdownLimit} largest values of the second column, and everything else is "Other".
+     * "Other" is computed from the underlying rows, so averages and distinct counts stay correct.
+     */
+    private static Built withBreakdown(AggregateRequest request, Map<String, Column> known, String from, String where,
+                                       List<Object> params, String dim, Column dimColumn, List<String> measureSql,
+                                       List<MeasureInfo> measureInfo, DimensionInfo dimInfo) {
+        if (measureSql.size() != 1) {
+            throw new InvalidQueryException("Splitting into series works with exactly one value.");
+        }
+        Column splitColumn = QuerySql.require(known, request.breakdown().column(), "column");
+        if (splitColumn.name().equals(dimColumn.name())) {
+            throw new InvalidQueryException("Split by a different column than the one you group by.");
+        }
+        String measure = measureSql.get(0);
+        String split = "COALESCE(CAST(" + QuerySql.identifier(splitColumn.name()) + " AS VARCHAR), '" + EMPTY + "')";
+        String groupOrder = switch (request.sort()) {
+            case VALUE_DESC -> "v DESC NULLS LAST, d ASC NULLS LAST";
+            case VALUE_ASC -> "v ASC NULLS LAST, d ASC NULLS LAST";
+            case LABEL_ASC -> "d ASC NULLS LAST";
+            case LABEL_DESC -> "d DESC NULLS LAST";
+        };
+
+        String dataSql = "WITH g AS (SELECT " + dim + " AS d, " + measure + " AS v" + from + where + " GROUP BY 1),"
+                + " group_rank AS (SELECT d, row_number() OVER (ORDER BY " + groupOrder + ") AS rn FROM g ORDER BY rn LIMIT ?),"
+                + " series_top AS (SELECT " + split + " AS s" + from + where + " GROUP BY 1 ORDER BY " + measure
+                + " DESC NULLS LAST, 1 ASC LIMIT ?),"
+                + " x AS (SELECT " + dim + " AS d, CASE WHEN " + split + " IN (SELECT s FROM series_top) THEN " + split
+                + " ELSE '" + OTHER + "' END AS s, " + measure + " AS v" + from + where + " GROUP BY 1, 2)"
+                + " SELECT x.d, x.s, x.v FROM x JOIN group_rank ON x.d IS NOT DISTINCT FROM group_rank.d"
+                + " ORDER BY group_rank.rn, (x.s = '" + OTHER + "'), x.s";
+        List<Object> dataParams = new ArrayList<>(params);
+        dataParams.add((long) request.limit());
+        dataParams.addAll(params);
+        dataParams.add((long) request.breakdownLimit());
+        dataParams.addAll(params);
+
+        String countSql = "SELECT count(*) FROM (SELECT " + dim + from + where + " GROUP BY 1)";
+        PreparedQuery query = new PreparedQuery(countSql, List.copyOf(params), dataSql, List.copyOf(dataParams), 3);
+        DimensionInfo splitInfo = new DimensionInfo(splitColumn.name(), splitColumn.type(), null);
+        return new Built(query, new Shape(dimInfo, measureInfo, splitInfo));
     }
 
     private static String aggregate(Aggregation aggregation, Column column) {
