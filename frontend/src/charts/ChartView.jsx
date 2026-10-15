@@ -28,8 +28,11 @@ function Kpi({ result }) {
   )
 }
 
-/** Draws a chart from live data: asks the analytics service, then renders a KPI card or an ECharts chart. */
-export default function ChartView({ sourceId, type, config, height = 320 }) {
+/**
+ * Draws a chart from live data: asks the analytics service, then renders a KPI card or an ECharts chart.
+ * {@code dataUrl} loads the data from elsewhere instead (a shared dashboard's widget endpoint).
+ */
+export default function ChartView({ sourceId, type, config, height = 320, dataUrl = null }) {
   const theme = useTheme()
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
@@ -42,14 +45,15 @@ export default function ChartView({ sourceId, type, config, height = 320 }) {
     if (!sourceId) return undefined
     let active = true
     setLoading(true)
-    api.post(`/analytics/sources/${sourceId}/aggregate`, JSON.parse(body))
+    const request = dataUrl ? api.post(dataUrl, {}) : api.post(`/analytics/sources/${sourceId}/aggregate`, JSON.parse(body))
+    request
       .then((res) => { if (active) { setResult(res.data); setError('') } })
       .catch((err) => {
         if (active) setError(err.response?.data?.detail ?? 'The chart data could not be loaded.')
       })
       .finally(() => { if (active) setLoading(false) })
     return () => { active = false }
-  }, [sourceId, body, dataVersion])
+  }, [sourceId, body, dataVersion, dataUrl])
 
   const option = useMemo(
     () => (result && type !== 'KPI' ? buildOption(type, result, theme.palette.mode) : null),

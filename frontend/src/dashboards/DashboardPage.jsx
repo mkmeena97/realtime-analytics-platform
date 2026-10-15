@@ -12,6 +12,7 @@ import ChartView from '../charts/ChartView.jsx'
 import { CHART_TYPES } from '../charts/chartOptions.js'
 import DashboardGrid, { itemHeight } from './DashboardGrid.jsx'
 import { addItem, removeItem } from './layout.js'
+import ShareDialog from './ShareDialog.jsx'
 
 const HEADER_HEIGHT = 44
 const typeLabel = (type) => CHART_TYPES.find((t) => t.value === type)?.label ?? type
@@ -54,7 +55,7 @@ function AddChartDialog({ open, onClose, onAdd, onDashboard }) {
   )
 }
 
-function Widget({ chart, item, handle, editing, onRemove }) {
+export function Widget({ chart, item, handle, editing, onRemove, dataUrl = null }) {
   const bodyHeight = itemHeight(item.h) - HEADER_HEIGHT - 16
   return (
     <Paper variant="outlined" sx={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
@@ -73,7 +74,8 @@ function Widget({ chart, item, handle, editing, onRemove }) {
       </Stack>
       <Box sx={{ flexGrow: 1, px: 1.5, pb: 1, overflow: 'hidden' }}>
         {chart
-          ? <ChartView sourceId={chart.dataSourceId} type={chart.type} config={chart.config} height={Math.max(bodyHeight, 80)} />
+          ? <ChartView sourceId={chart.dataSourceId} type={chart.type} config={chart.config} height={Math.max(bodyHeight, 80)}
+            dataUrl={dataUrl} />
           : <Typography color="text.secondary">This chart was deleted.</Typography>}
       </Box>
     </Paper>
@@ -92,6 +94,7 @@ export default function DashboardPage() {
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
   const [adding, setAdding] = useState(false)
+  const [sharing, setSharing] = useState(false)
   const editing = Boolean(draft)
 
   const startEditing = useCallback((d) => {
@@ -198,7 +201,10 @@ export default function DashboardPage() {
                       </Button>
                     </>
                   ) : (
-                    <Button variant="outlined" onClick={() => startEditing(dashboard)}>Edit layout</Button>
+                    <>
+                      <Button onClick={() => setSharing(true)}>Share</Button>
+                      <Button variant="outlined" onClick={() => startEditing(dashboard)}>Edit layout</Button>
+                    </>
                   )}
                 </Stack>
               )}
@@ -235,6 +241,7 @@ export default function DashboardPage() {
           </>
         )}
       </Stack>
+      {dashboard && <ShareDialog open={sharing} dashboard={dashboard} onClose={() => setSharing(false)} />}
       <AddChartDialog open={adding} onClose={() => setAdding(false)} onAdd={addChart}
         onDashboard={new Set(items.map((i) => i.chartId))} />
     </AppLayout>

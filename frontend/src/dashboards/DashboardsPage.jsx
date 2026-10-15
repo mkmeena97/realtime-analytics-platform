@@ -59,6 +59,7 @@ export default function DashboardsPage() {
   const canEdit = canEditData(user.roles)
   const navigate = useNavigate()
   const [dashboards, setDashboards] = useState(null)
+  const [shared, setShared] = useState(null)
   const [error, setError] = useState('')
   const [creating, setCreating] = useState(false)
   const [deleting, setDeleting] = useState(null)
@@ -67,6 +68,9 @@ export default function DashboardsPage() {
     api.get('/dashboards')
       .then((res) => { setDashboards(res.data); setError('') })
       .catch(() => setError('Your dashboards could not be loaded.'))
+    api.get('/dashboards/shared')
+      .then((res) => setShared(res.data))
+      .catch(() => setShared([]))
   }, [])
 
   useEffect(() => { load() }, [load])
@@ -91,9 +95,10 @@ export default function DashboardsPage() {
         </Stack>
         {error && <Alert severity="error">{error}</Alert>}
         {dashboards === null && !error && <Typography color="text.secondary">Loading…</Typography>}
-        {dashboards?.length === 0 && (
+        {dashboards?.length === 0 && (canEdit || shared?.length === 0) && (
           <Typography color="text.secondary">
-            No dashboards yet. {canEdit ? 'Create one and add your saved charts to it.' : ''}
+            {canEdit ? 'No dashboards yet. Create one and add your saved charts to it.'
+              : 'No dashboards have been shared with you yet.'}
           </Typography>
         )}
         <Grid container spacing={3}>
@@ -118,6 +123,29 @@ export default function DashboardsPage() {
             </Grid>
           ))}
         </Grid>
+
+        {shared?.length > 0 && (
+          <>
+            <Typography variant="h6" component="h2" sx={{ pt: 2 }}>Shared with me</Typography>
+            <Grid container spacing={3}>
+              {shared.map((d) => (
+                <Grid key={d.id} size={{ xs: 12, sm: 6, lg: 4 }}>
+                  <Card variant="outlined" sx={{ height: '100%' }}>
+                    <CardActionArea component={RouterLink} to={`/shared/${d.id}`} sx={{ height: '100%' }}>
+                      <CardContent>
+                        <Typography variant="h6" component="h3">{d.name}</Typography>
+                        {d.description && <Typography color="text.secondary" sx={{ mt: 0.5 }}>{d.description}</Typography>}
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                          Shared by {d.sharedBy ?? 'a colleague'} · {d.widgetCount} chart{d.widgetCount === 1 ? '' : 's'}
+                        </Typography>
+                      </CardContent>
+                    </CardActionArea>
+                  </Card>
+                </Grid>
+              ))}
+            </Grid>
+          </>
+        )}
       </Stack>
 
       <NewDashboardDialog open={creating} onClose={() => setCreating(false)}

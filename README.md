@@ -145,6 +145,11 @@ All paths go through the gateway and need a signed-in session.
 | GET | `/api/dashboards` | Your dashboards |
 | POST | `/api/dashboards` | Create a dashboard (Analyst, Admin) |
 | GET, PUT, DELETE | `/api/dashboards/{id}` | Read a dashboard with its charts; save its layout (with `version`); delete it |
+| GET, POST | `/api/dashboards/{id}/shares` | Who a dashboard is shared with; share it with a user by email (owner) |
+| DELETE | `/api/dashboards/{id}/shares/{userId}` | Stop sharing with someone (owner) |
+| GET | `/api/dashboards/shared` | Dashboards shared with you |
+| GET | `/api/dashboards/shared/{id}` | A dashboard shared with you (view only) |
+| POST | `/api/dashboards/shared/{id}/widgets/{widgetId}/data` | The data of one chart on a dashboard shared with you |
 | GET (WebSocket) | `/api/live` | Live updates: tells open pages when their data changed |
 | POST | `/logout` | Sign out of the app and Keycloak |
 
@@ -187,6 +192,15 @@ All paths go through the gateway and need a signed-in session.
   removes it from every dashboard.
 - If the same dashboard was saved in another window meanwhile, saving is refused instead of
   overwriting it. Up to 30 charts per dashboard and 200 dashboards per user.
+
+### Sharing dashboards
+
+- **Share** on a dashboard adds people by email. They must already have an account (Admins invite
+  users in Keycloak). They find it under **Dashboards → Shared with me**, view only, with live updates.
+- They see that dashboard's charts and their data, nothing else: not your data sources, your other
+  charts, or the raw rows, and they cannot change anything. Removing someone takes effect at once.
+- Their pages load chart data through the dashboard service, which checks the share on every request
+  and then asks for the data on your behalf with its own service login (see docs/architecture.md).
 
 ### Live updates
 

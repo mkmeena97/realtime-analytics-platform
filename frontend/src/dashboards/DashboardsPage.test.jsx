@@ -9,8 +9,10 @@ vi.mock('../auth/AuthContext.jsx', () => ({ useAuth: () => ({ user: { name: 'Ada
 const posts = []
 vi.mock('../api/client.js', () => ({
   default: {
-    get: () => Promise.resolve({
-      data: [{ id: 'd1', name: 'Sales', description: 'Weekly numbers', widgetCount: 3, updatedAt: new Date().toISOString() }],
+    get: (url) => Promise.resolve({
+      data: url === '/dashboards/shared'
+        ? [{ id: 'd9', name: 'Board pack', widgetCount: 1, sharedBy: 'Alice Admin', updatedAt: new Date().toISOString() }]
+        : [{ id: 'd1', name: 'Sales', description: 'Weekly numbers', widgetCount: 3, updatedAt: new Date().toISOString() }],
     }),
     post: (url, body) => { posts.push({ url, body }); return Promise.resolve({ data: { id: 'd2', name: body.name } }) },
     delete: () => Promise.resolve({}),
@@ -36,6 +38,9 @@ describe('DashboardsPage', () => {
 
     expect(await screen.findByText('Sales')).toBeInTheDocument()
     expect(screen.getByText(/3 charts · updated just now/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'Shared with me' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Board pack/ })).toHaveAttribute('href', '/shared/d9')
+    expect(screen.getByText(/Shared by Alice Admin · 1 chart/)).toBeInTheDocument()
 
     await userEvent.click(screen.getByRole('button', { name: 'New dashboard' }))
     await userEvent.type(screen.getByLabelText(/Name/), 'Marketing')

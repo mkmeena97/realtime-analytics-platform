@@ -76,7 +76,13 @@ volume (read-only for analytics) in Docker, and object storage such as S3 in pro
    to a different host after a redirect. Answers are capped in size and time, and error messages never
    include the API's response. In production, also restrict the data source service's outbound traffic
    at the network level, since a DNS answer can change between the check and the call.
-10. **Isolation.** Each service has its own database login and cannot read other services' tables.
+10. **Service-to-service calls.** Some work is done for someone other than the signed-in user (drawing a
+    shared dashboard, finding who else sees a source). Services then use their own Keycloak login:
+    client `analytics-services` (client credentials, secret `KEYCLOAK_SERVICE_CLIENT_SECRET`) with the
+    realm role `SERVICE`, which is never given to a person. Only `SERVICE` tokens may call the
+    `/internal/...` endpoints, which the gateway does not route. The service account may also look up
+    users (Keycloak `view-users`), used when sharing by email. Shares are stored by Keycloak user id.
+11. **Isolation.** Each service has its own database login and cannot read other services' tables.
    Health and metrics run on separate management ports that the gateway does not route.
 
 ## Events
@@ -103,6 +109,18 @@ Every event is a JSON envelope: `eventId`, `type`, `occurredAt`, `dataSourceId`,
    atomically, so the analytics service never reads a half-written file.
 4. The outcome is saved with the next due time, and `DataSourceReady` or `DataSourceRefreshed` goes
    to Kafka through the outbox.
+
+## How a shared dashboard is drawn
+
+1. The recipient's page asks `/api/dashboards/shared/{id}`; the dashboard service checks the share
+   (by the recipient's user id) and returns the layout and chart settings.
+2. For each chart it posts to `/api/dashboards/shared/{id}/widgets/{widgetId}/data`. The dashboard
+   service checks the share again, finds the chart through the dashboard (so only charts on it), and
+   calls the analytics service's `/internal/sources/{id}/aggregate?owner=...` with its service token.
+3. The analytics service checks the source with the data source service's `/internal/datasources/{id}?owner=...`
+   (also service-only; the source must belong to that owner) and runs the chart's query.
+4. Live updates: the realtime service asks the dashboard service (`/internal/sources/{id}/viewers`,
+   cached 30 s) who else sees a changed source, and tells their open pages too.
 
 ## How live updates reach the browser
 
@@ -136,7 +154,7 @@ These are deployment settings, not code changes:
 - Serve everything over HTTPS and set `SESSION_COOKIE_SECURE=true`.
 - Run Keycloak with `start` (production mode) and its own hostname; add the production redirect URLs to the realm.
 - Turn on Kafka authentication and TLS (SASL_SSL) and Redis TLS.
-- Keep secrets in a secrets manager, not in `.env`. Back up `DATASOURCE_SECRET_KEY`: without it, saved API credentials cannot be used.
+- Keep secrets in a secrets manager, not in `.env`. Rotate `KEYCLOAK_SERVICE_CLIENT_SECRET` like any other secret; the keycloak-setup step applies the new value. Back up `DATASOURCE_SECRET_KEY`: without it, saved API credentials cannot be used.
 - Set `APP_ALLOWED_ORIGINS` to the public address of the app (live connections from other origins are refused).
 - If a load balancer sits in front, allow WebSocket upgrades on `/api/live` and an idle timeout above 30 seconds.
 - Leave `API_SOURCES_ALLOW_PRIVATE_NETWORKS=false` and block the data source service from reaching internal networks with an egress rule.

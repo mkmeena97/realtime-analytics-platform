@@ -41,6 +41,7 @@ describe('DashboardPage', () => {
     expect(screen.getByRole('heading', { name: 'Total revenue' })).toBeInTheDocument()
     expect(screen.getByTestId('chart')).toHaveTextContent('KPI')
     expect(screen.queryByRole('button', { name: /Move/ })).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Share' })).toBeInTheDocument()
   })
 
   it('adds a chart, moves one with the keyboard and saves the layout', async () => {
