@@ -51,6 +51,16 @@ class DataSourceClientTest {
     }
 
     @Test
+    void ownerLookupsUseTheInternalEndpointWithTheServiceToken() {
+        server.expect(requestTo("http://datasource/internal/datasources/" + ID + "?owner=alice"))
+                .andExpect(header("Authorization", "Bearer service-token"))
+                .andRespond(withSuccess("{\"id\": \"%s\", \"name\": \"Sales\", \"status\": \"READY\", \"columns\": []}"
+                        .formatted(ID), MediaType.APPLICATION_JSON));
+
+        assertThat(client.getForOwner(ID, "alice", "service-token").name()).isEqualTo("Sales");
+    }
+
+    @Test
     void notFoundStaysNotFound() {
         server.expect(requestTo("http://datasource/datasources/" + ID)).andRespond(withResourceNotFound());
 

@@ -112,6 +112,7 @@ services:
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?Set KEYCLOAK_ADMIN_PASSWORD in .env}
       # Values substituted into infra/keycloak/analytics-realm.json on first import
       KEYCLOAK_GATEWAY_CLIENT_SECRET: ${KEYCLOAK_GATEWAY_CLIENT_SECRET:?Set KEYCLOAK_GATEWAY_CLIENT_SECRET in .env}
+      KEYCLOAK_SERVICE_CLIENT_SECRET: ${KEYCLOAK_SERVICE_CLIENT_SECRET:?Set KEYCLOAK_SERVICE_CLIENT_SECRET in .env}
       ANALYTICS_ADMIN_EMAIL: ${ANALYTICS_ADMIN_EMAIL:?Set ANALYTICS_ADMIN_EMAIL in .env}
       ANALYTICS_ADMIN_PASSWORD: ${ANALYTICS_ADMIN_PASSWORD:?Set ANALYTICS_ADMIN_PASSWORD in .env}
       ANALYTICS_ADMIN_FIRST_NAME: ${ANALYTICS_ADMIN_FIRST_NAME:-Admin}
@@ -128,6 +129,23 @@ services:
       interval: 10s
       timeout: 5s
       retries: 30
+
+  # Applies realm settings added after the first start (see infra/keycloak/setup-realm.sh).
+  keycloak-setup:
+    image: quay.io/keycloak/keycloak:26.4
+    restart: "no"
+    # The Keycloak image is minimal (bash, no sh/tr); .gitattributes keeps *.sh files with LF endings.
+    entrypoint: ["bash", "/setup/setup-realm.sh"]
+    environment:
+      KEYCLOAK_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USERNAME}
+      KEYCLOAK_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-analytics}
+      KEYCLOAK_SERVICE_CLIENT_SECRET: ${KEYCLOAK_SERVICE_CLIENT_SECRET:?Set KEYCLOAK_SERVICE_CLIENT_SECRET in .env}
+    volumes:
+      - ./infra/keycloak:/setup:ro
+    depends_on:
+      keycloak:
+        condition: service_healthy
 
   # Grafana with Prometheus, Tempo and Loki in one container, receiving OpenTelemetry data.
   # Development only; production uses a managed or separately deployed stack.
@@ -228,6 +246,7 @@ services:
       POSTGRES_PORT: 5432
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       DATASOURCE_SERVICE_URL: http://datasource-service:8066
+      ANALYTICS_SERVICE_URL: http://analytics-service:8067
       KEYCLOAK_INTERNAL_URL: http://keycloak:8180
       OTLP_ENDPOINT: http://observability:4318
     depends_on:
@@ -249,6 +268,7 @@ services:
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       KEYCLOAK_INTERNAL_URL: http://keycloak:8180
+      DASHBOARD_SERVICE_URL: http://dashboard-service:8068
       OTLP_ENDPOINT: http://observability:4318
     depends_on:
       kafka:

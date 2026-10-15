@@ -107,6 +107,21 @@ class DataSourceControllerTest {
     }
 
     @Test
+    void servicesCanLookUpASourceForItsOwnerButPeopleCannot() throws Exception {
+        DataSource source = repository.save(new DataSource("alice", "Sales 2026", DataSource.Type.FILE));
+
+        mvc.perform(get("/internal/datasources/{id}", source.getId()).param("owner", "alice").with(user("svc", "SERVICE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Sales 2026"));
+        mvc.perform(get("/internal/datasources/{id}", source.getId()).param("owner", "bob").with(user("svc", "SERVICE")))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/internal/datasources/{id}", source.getId()).param("owner", "alice").with(analyst("alice")))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/internal/datasources/{id}", source.getId()).param("owner", "alice").with(user("alice", "ADMIN")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void requestWithoutTokenIsRejected() throws Exception {
         mvc.perform(get("/datasources")).andExpect(status().isUnauthorized());
     }

@@ -10,7 +10,6 @@
   "verifyEmail": false,
   "rememberMe": false,
   "editUsernameAllowed": false,
-
   "bruteForceProtected": true,
   "permanentLockout": false,
   "failureFactor": 5,
@@ -19,30 +18,45 @@
   "maxDeltaTimeSeconds": 43200,
   "minimumQuickLoginWaitSeconds": 60,
   "quickLoginCheckMilliSeconds": 1000,
-
   "passwordPolicy": "length(12) and notUsername and notEmail and passwordHistory(3)",
-
   "accessTokenLifespan": 300,
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 36000,
   "revokeRefreshToken": true,
   "refreshTokenMaxReuse": 0,
-
   "roles": {
     "realm": [
-      { "name": "ADMIN", "description": "Manages users, sources, dashboards and settings" },
-      { "name": "ANALYST", "description": "Creates sources, charts, dashboards and alerts" },
-      { "name": "VIEWER", "description": "Views shared dashboards" },
+      {
+        "name": "ADMIN",
+        "description": "Manages users, sources, dashboards and settings"
+      },
+      {
+        "name": "ANALYST",
+        "description": "Creates sources, charts, dashboards and alerts"
+      },
+      {
+        "name": "VIEWER",
+        "description": "Views shared dashboards"
+      },
+      {
+        "name": "SERVICE",
+        "description": "Internal service-to-service calls. Never assign to a person."
+      },
       {
         "name": "default-roles-analytics",
         "description": "Roles every new user receives",
         "composite": true,
-        "composites": { "realm": ["VIEWER"] }
+        "composites": {
+          "realm": [
+            "VIEWER"
+          ]
+        }
       }
     ]
   },
-  "defaultRole": { "name": "default-roles-analytics" },
-
+  "defaultRole": {
+    "name": "default-roles-analytics"
+  },
   "clients": [
     {
       "clientId": "analytics-gateway",
@@ -62,7 +76,9 @@
         "http://localhost:5173/login/oauth2/code/keycloak",
         "http://localhost:3000/login/oauth2/code/keycloak"
       ],
-      "webOrigins": ["+"],
+      "webOrigins": [
+        "+"
+      ],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "http://localhost:5173/##http://localhost:3000/"
@@ -94,9 +110,47 @@
           }
         }
       ]
+    },
+    {
+      "clientId": "analytics-services",
+      "name": "Analytics internal services",
+      "description": "Service-to-service calls (client credentials). No user can sign in with it.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${KEYCLOAK_SERVICE_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "protocolMappers": [
+        {
+          "name": "analytics-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "analytics-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        },
+        {
+          "name": "realm-roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true"
+          }
+        }
+      ]
     }
   ],
-
   "users": [
     {
       "username": "${ANALYTICS_ADMIN_EMAIL}",
@@ -106,9 +160,29 @@
       "emailVerified": true,
       "enabled": true,
       "credentials": [
-        { "type": "password", "value": "${ANALYTICS_ADMIN_PASSWORD}", "temporary": true }
+        {
+          "type": "password",
+          "value": "${ANALYTICS_ADMIN_PASSWORD}",
+          "temporary": true
+        }
       ],
-      "realmRoles": ["ADMIN", "default-roles-analytics"]
+      "realmRoles": [
+        "ADMIN",
+        "default-roles-analytics"
+      ]
+    },
+    {
+      "username": "service-account-analytics-services",
+      "enabled": true,
+      "serviceAccountClientId": "analytics-services",
+      "realmRoles": [
+        "SERVICE"
+      ],
+      "clientRoles": {
+        "realm-management": [
+          "view-users"
+        ]
+      }
     }
   ]
 }

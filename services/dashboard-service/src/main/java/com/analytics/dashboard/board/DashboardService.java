@@ -106,7 +106,9 @@ public class DashboardService {
         return dashboards.findByIdAndOwnerId(id, ownerId).orElseThrow(() -> new NotFoundException("Dashboard not found."));
     }
 
-    private DashboardResponse toResponse(Dashboard d) {
+    /** A dashboard with its widgets and their charts. */
+    @Transactional(readOnly = true)
+    public DashboardResponse toResponse(Dashboard d) {
         List<Widget> widgets = d.getWidgets();
         Set<UUID> chartIds = new HashSet<>();
         widgets.forEach(w -> chartIds.add(w.getChartId()));

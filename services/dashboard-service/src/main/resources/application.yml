@@ -70,5 +70,14 @@ management:
 app:
   datasource-service:
     url: ${DATASOURCE_SERVICE_URL:http://localhost:8066}
+  analytics-service:
+    url: ${ANALYTICS_SERVICE_URL:http://localhost:8067}
+  # This service's own login, used to draw shared dashboards on the owner's behalf and to look up users.
+  service-auth:
+    token-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:analytics}/protocol/openid-connect/token
+    client-id: analytics-services
+    client-secret: ${KEYCLOAK_SERVICE_CLIENT_SECRET:}
+  keycloak:
+    admin-url: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180}/admin/realms/${KEYCLOAK_REALM:analytics}
   charts:
     max-per-user: 500

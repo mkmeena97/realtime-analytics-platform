@@ -28,7 +28,10 @@ public class AggregateController {
     @PostMapping("/aggregate")
     public AggregateResponse aggregate(@PathVariable UUID id, @Valid @RequestBody AggregateRequest request,
                                        @AuthenticationPrincipal Jwt jwt) {
-        ReadySources.ReadySource source = sources.resolve(id, jwt);
+        return aggregate(sources.resolve(id, jwt), request);
+    }
+
+    AggregateResponse aggregate(ReadySources.ReadySource source, AggregateRequest request) {
         AggregateQueryBuilder.Built built = AggregateQueryBuilder.build(source.parquet(), source.info().columns(), request);
         QueryEngine.Page page = engine.run(built.query());
         boolean grouped = built.shape().dimension() != null;

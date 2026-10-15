@@ -36,6 +36,13 @@ spring:
           audiences: analytics-api
 
 app:
+  # Who else may see a source's data (shared dashboards), asked with this service's own login.
+  dashboard-service:
+    url: ${DASHBOARD_SERVICE_URL:http://localhost:8068}
+  service-auth:
+    token-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:analytics}/protocol/openid-connect/token
+    client-id: analytics-services
+    client-secret: ${KEYCLOAK_SERVICE_CLIENT_SECRET:}
   live:
     # Pages may only open live connections from these addresses (protects against other sites
     # using a signed-in user's browser). Set APP_ALLOWED_ORIGINS to the public address in production.

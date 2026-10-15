@@ -29,9 +29,21 @@ public class DataSourceClient {
     }
 
     public SourceInfo get(UUID sourceId, String accessToken) {
+        return fetch(client.get().uri("/datasources/{id}", sourceId), accessToken);
+    }
+
+    /**
+     * Service-to-service lookup on an owner's behalf (for example, a dashboard shared with someone
+     * else). Needs a service token with the SERVICE role; the source must belong to {@code ownerId}.
+     */
+    public SourceInfo getForOwner(UUID sourceId, String ownerId, String serviceToken) {
+        return fetch(client.get().uri(b -> b.path("/internal/datasources/{id}").queryParam("owner", ownerId).build(sourceId)),
+                serviceToken);
+    }
+
+    private SourceInfo fetch(RestClient.RequestHeadersSpec<?> request, String accessToken) {
         try {
-            SourceInfo info = client.get()
-                    .uri("/datasources/{id}", sourceId)
+            SourceInfo info = request
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
                     .accept(MediaType.APPLICATION_JSON)
                     .retrieve()

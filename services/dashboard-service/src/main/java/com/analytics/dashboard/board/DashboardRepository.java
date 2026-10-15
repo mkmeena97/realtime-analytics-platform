@@ -15,5 +15,8 @@ public interface DashboardRepository extends JpaRepository<Dashboard, UUID> {
 
     Optional<Dashboard> findByIdAndOwnerId(UUID id, String ownerId);
 
+    @EntityGraph(attributePaths = "widgets")
+    Optional<Dashboard> findWithWidgetsById(UUID id);
+
     long countByOwnerId(String ownerId);
 }

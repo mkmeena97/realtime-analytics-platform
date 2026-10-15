@@ -33,13 +33,21 @@ public class ReadySources {
     }
 
     public ReadySource resolve(UUID id, Jwt jwt) {
-        SourceInfo source = sources.get(id, jwt.getTokenValue());
+        return ready(sources.get(id, jwt.getTokenValue()), CurrentUser.from(jwt).id(), id);
+    }
+
+    /** For service calls on an owner's behalf (shared dashboards); {@code serviceJwt} has the SERVICE role. */
+    public ReadySource resolveForOwner(UUID id, String ownerId, Jwt serviceJwt) {
+        return ready(sources.getForOwner(id, ownerId, serviceJwt.getTokenValue()), ownerId, id);
+    }
+
+    private ReadySource ready(SourceInfo source, String ownerId, UUID id) {
         if (!source.isReady()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "FAILED".equals(source.status())
                     ? "This data source failed to process, so it has no data to show."
                     : "This data source is still being processed. Try again in a moment.");
         }
-        Path parquet = StorageLayout.dataFile(storageDir, CurrentUser.from(jwt).id(), id);
+        Path parquet = StorageLayout.dataFile(storageDir, ownerId, id);
         if (!Files.isRegularFile(parquet)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND,
                     "The data for this source is missing. Delete it and upload the file again.");

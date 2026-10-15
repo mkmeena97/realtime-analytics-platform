@@ -10,6 +10,7 @@ import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Turns data source events into short messages for the owner's open pages. Only what a page needs
@@ -25,13 +26,18 @@ public class LiveEventsListener {
     static final Set<String> FORWARDED = Set.of("DataSourceReady", "DataSourceRefreshed", "DataSourceDeleted",
             "DataSourceFailed", "DataSourceRefreshFailed", "DataSourceOriginalDiscarded");
 
+    /** Changes shown on shared dashboards; other events concern only the owner. */
+    static final Set<String> DATA_CHANGED = Set.of("DataSourceReady", "DataSourceRefreshed");
+
     private static final Logger log = LoggerFactory.getLogger(LiveEventsListener.class);
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final LiveSessions sessions;
+    private final ViewersClient viewers;
 
-    public LiveEventsListener(LiveSessions sessions) {
+    public LiveEventsListener(LiveSessions sessions, ViewersClient viewers) {
         this.sessions = sessions;
+        this.viewers = viewers;
     }
 
     @KafkaListener(topics = TOPIC)
@@ -58,6 +64,22 @@ public class LiveEventsListener {
         if (rowCount.isNumber()) {
             message.put("rowCount", rowCount.asLong());
         }
-        sessions.sendToUser(ownerId, message.toString());
+        String json = message.toString();
+        sessions.sendToUser(ownerId, json);
+
+        // People the owner shared a dashboard with see this data too.
+        if (DATA_CHANGED.contains(type)) {
+            UUID source;
+            try {
+                source = UUID.fromString(sourceId);
+            } catch (IllegalArgumentException e) {
+                return;
+            }
+            for (String viewer : viewers.viewersOf(source)) {
+                if (!viewer.equals(ownerId)) {
+                    sessions.sendToUser(viewer, json);
+                }
+            }
+        }
     }
 }

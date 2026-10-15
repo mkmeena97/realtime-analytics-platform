@@ -238,6 +238,23 @@ class QueryControllerTest {
     }
 
     @Test
+    void servicesCanAggregateForTheOwnerButPeopleCannotUseTheInternalEndpoint() throws Exception {
+        when(sources.getForOwner(eq(SOURCE), eq(OWNER), any())).thenReturn(new SourceInfo(SOURCE, "Sales", "READY", 100L, COLUMNS));
+        String body = "{\"measures\": [{\"aggregation\": \"COUNT\"}]}";
+
+        mvc.perform(post("/internal/sources/{id}/aggregate", SOURCE).param("owner", OWNER)
+                        .with(jwt().jwt(t -> t.subject("svc").claim("roles", List.of("SERVICE")))
+                                .authorities(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_SERVICE")))
+                        .contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.rows[0][0]").isNumber());
+
+        mvc.perform(post("/internal/sources/{id}/aggregate", SOURCE).param("owner", OWNER)
+                        .with(alice()).contentType(MediaType.APPLICATION_JSON).content(body))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void sumPerRegionSortedByValueWithEmptyRegionAsItsOwnGroup() throws Exception {
         aggregate("""
                 {"dimension": {"column": "region"},

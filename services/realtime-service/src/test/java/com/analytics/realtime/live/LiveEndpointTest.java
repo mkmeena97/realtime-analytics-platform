@@ -56,6 +56,9 @@ class LiveEndpointTest {
     @MockitoBean
     JwtDecoder jwtDecoder;
 
+    @MockitoBean
+    ViewersClient viewers;
+
     /** Collects what a test browser tab receives. */
     static class Tab extends TextWebSocketHandler {
         final BlockingQueue<String> messages = new LinkedBlockingQueue<>();
@@ -83,6 +86,7 @@ class LiveEndpointTest {
         token("dave-token", "dave", 300);
         token("bob-token", "bob", 300);
         token("short-token", "carol", 2);
+        org.mockito.Mockito.when(viewers.viewersOf(org.mockito.ArgumentMatchers.any())).thenReturn(List.of());
     }
 
     private void token(String value, String subject, long lifetimeSeconds) {
@@ -124,6 +128,22 @@ class LiveEndpointTest {
                 .doesNotContain("Orders").doesNotContain("ownerId");
         assertThat(bob.messages.poll(500, TimeUnit.MILLISECONDS)).isNull();
         a.close();
+        b.close();
+    }
+
+    @Test
+    void peopleADashboardIsSharedWithAreToldAboutDataChangesToo() throws Exception {
+        java.util.UUID source = java.util.UUID.fromString("11111111-0000-0000-0000-000000000001");
+        org.mockito.Mockito.when(viewers.viewersOf(source)).thenReturn(List.of("bob"));
+        Tab bob = new Tab();
+        WebSocketSession b = connect(bob, "bob-token", ORIGIN);
+        bob.next();
+
+        listener.onEvent(event("DataSourceRefreshFailed", "alice", source.toString()));
+        listener.onEvent(event("DataSourceRefreshed", "alice", source.toString()));
+
+        assertThat(bob.next()).contains("DataSourceRefreshed").contains(source.toString());
+        assertThat(bob.messages.poll(300, TimeUnit.MILLISECONDS)).isNull();
         b.close();
     }
 
