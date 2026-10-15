@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  EMPTY_LABEL, MAX_PIE_SLICES, SERIES_COLORS, aggregationsFor, buildOption, formatGroupLabel, pieSlices, shapeProblem,
+  EMPTY_LABEL, MAX_PIE_SLICES, OTHER_COLOR, SERIES_COLORS, aggregationsFor, buildOption, formatGroupLabel, makeFormatter,
+  pieSlices, pivot, shapeProblem,
 } from './chartOptions.js'
 
 const result = (rows, measures = ['Total revenue'], dimension = { column: 'region', type: 'TEXT' }) => ({
@@ -57,5 +58,62 @@ describe('chartOptions', () => {
     expect(shapeProblem('KPI', { dimension: { column: 'region' }, measures })).toMatch(/one total/)
     expect(shapeProblem('PIE', { dimension: { column: 'region' }, measures: [...measures, ...measures] })).toMatch(/exactly one/)
     expect(shapeProblem('BAR', { dimension: null, measures })).toBe('Choose a column to group by.')
+  })
+
+  it('splits into series whose colours follow the series name, with a grey Other last', () => {
+    const split = {
+      dimension: { column: 'month', type: 'TEXT' }, breakdown: { column: 'region', type: 'TEXT' },
+      measures: [{ label: 'Total revenue' }],
+      rows: [['Jan', 'West', 5], ['Jan', 'East', 3], ['Jan', 'Other', 1], ['Feb', 'East', 4]],
+    }
+    const { groups, series } = pivot(split)
+    expect(groups).toEqual(['Jan', 'Feb'])
+    expect(series.map((s) => s.name)).toEqual(['East', 'West', 'Other'])
+    expect(series[0].data).toEqual([3, 4])
+    expect(series[1].data).toEqual([5, null])
+    expect(series.map((s) => s.color)).toEqual([SERIES_COLORS.light[0], SERIES_COLORS.light[1], OTHER_COLOR.light])
+
+    const option = buildOption('BAR', split, 'light', { stacked: true })
+    expect(option.series.every((s) => s.stack === 'total')).toBe(true)
+    expect(option.series[0].itemStyle.borderRadius).toBe(0)
+    expect(option.series[2].itemStyle.borderRadius).toEqual([4, 4, 0, 0]) // only the top segment is rounded
+    expect(option.legend).toBeDefined()
+  })
+
+  it('draws areas, horizontal bars and a chosen colour', () => {
+    const area = buildOption('AREA', result([['Jan', 10], ['Feb', 12]]))
+    expect(area.series[0].type).toBe('line')
+    expect(area.series[0].areaStyle.opacity).toBe(0.25)
+
+    const bars = buildOption('BAR', result([['North', 10]]), 'light', { horizontal: true, colorIndex: 3, valueAxisTitle: 'Revenue' })
+    expect(bars.xAxis.type).toBe('value')
+    expect(bars.yAxis.type).toBe('category')
+    expect(bars.xAxis.name).toBe('Revenue')
+    expect(bars.color).toEqual([SERIES_COLORS.light[3]])
+  })
+
+  it('plots one point per group on a scatter chart, with both values in the tooltip', () => {
+    const option = buildOption('SCATTER', result([['North', 10, 200], ['South', 4, 90]], ['Orders', 'Total revenue']))
+    expect(option.series[0].data[0]).toEqual({ value: [10, 200], name: 'North' })
+    expect(option.xAxis.name).toBe('Orders')
+    expect(option.yAxis.name).toBe('Total revenue')
+    expect(option.tooltip.formatter({ name: 'North', value: [10, 200] })).toContain('Total revenue: 200')
+  })
+
+  it('formats numbers as chosen', () => {
+    expect(makeFormatter({ numberFormat: 'PERCENT' })(0.256)).toMatch(/25\.6\s?%/)
+    expect(makeFormatter({ numberFormat: 'CURRENCY', currency: 'USD', decimals: 0 })(1234.5)).toMatch(/\$1,23[45]/)
+    expect(makeFormatter({ numberFormat: 'COMPACT' })(12500)).toMatch(/12\.5K|13K/)
+    expect(makeFormatter({ decimals: 2 })(3)).toBe('3.00')
+    expect(makeFormatter({})(null)).toBe('—')
+  })
+
+  it('knows which types can be split and what a scatter needs', () => {
+    const measures = [{ column: 'revenue', aggregation: 'SUM' }]
+    const dimension = { column: 'region' }
+    expect(shapeProblem('SCATTER', { dimension, measures })).toMatch(/exactly two/)
+    expect(shapeProblem('PIE', { dimension, measures, breakdown: { column: 'channel' } })).toMatch(/Only bar, line and area/)
+    expect(shapeProblem('AREA', { dimension, measures, breakdown: { column: 'region' } })).toMatch(/different column/)
+    expect(shapeProblem('TABLE', { dimension: null, measures: [...measures, ...measures] })).toBeNull()
   })
 })

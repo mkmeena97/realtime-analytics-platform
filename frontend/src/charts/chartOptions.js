@@ -6,8 +6,10 @@
  * - Categorical colours in a fixed, colour-blind-checked order, never cycled; a colour follows its
  *   series, never its rank.
  * - One axis only; thin marks: 2px lines, 8px markers, 4px rounded bar ends; recessive grid.
- * - A legend only when there are two or more series; every chart has a hover tooltip.
- * - Pie charts fold small slices into "Other" so no hue is ever generated or reused.
+ * - A legend whenever there are two or more series; every chart has a hover tooltip.
+ * - At most seven named series or slices; the rest fold into a grey "Other", so no hue is ever
+ *   generated or reused. Series colours follow the series name, not its size.
+ * - Number formats, colours and stacking come from the chart's display settings.
  */
 
 export const SERIES_COLORS = {
@@ -57,63 +59,228 @@ export function formatGroupLabel(value, dimension) {
   return String(value)
 }
 
-function baseOption(mode) {
+/** Neutral colour for the "Other" series: it is a remainder, not an entity, so it gets no hue. */
+export const OTHER_COLOR = { light: '#a3a29b', dark: '#6b6a64' }
+export const OTHER_LABEL = 'Other'
+
+/**
+ * Number formatting from a chart's display settings. {@code axis} gives the shorter form used on
+ * axis ticks (compact for large numbers).
+ */
+export function makeFormatter(display = {}, { axis = false } = {}) {
+  const format = display.numberFormat ?? 'AUTO'
+  const digits = display.decimals ?? null
+  const fixed = digits === null ? {} : { minimumFractionDigits: digits, maximumFractionDigits: digits }
+  let formatter
+  switch (format) {
+    case 'NUMBER':
+      formatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2, ...fixed })
+      break
+    case 'COMPACT':
+      formatter = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1, ...fixed })
+      break
+    case 'PERCENT':
+      formatter = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1, ...fixed })
+      break
+    case 'CURRENCY': {
+      const currency = display.currency || 'USD'
+      try {
+        formatter = new Intl.NumberFormat(undefined, axis
+          ? { style: 'currency', currency, notation: 'compact', maximumFractionDigits: 1 }
+          : { style: 'currency', currency, ...fixed })
+      } catch {
+        formatter = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 })
+      }
+      break
+    }
+    default:
+      if (digits !== null) formatter = new Intl.NumberFormat(undefined, fixed)
+  }
+  return (value) => {
+    if (value === null || value === undefined) return '—'
+    if (typeof value !== 'number') return String(value)
+    if (!formatter) return axis ? formatCompact(value) : formatNumber(value)
+    return formatter.format(value)
+  }
+}
+
+function baseOption(mode, colors) {
   const ink = INK[mode]
   return {
-    color: SERIES_COLORS[mode],
+    color: colors,
     backgroundColor: 'transparent',
     textStyle: { color: ink.secondary, fontFamily: 'inherit' },
     animationDuration: 300,
   }
 }
 
-function legend(names, mode) {
-  if (names.length < 2) return undefined
-  return { top: 0, left: 0, icon: 'roundRect', itemWidth: 12, itemHeight: 12, textStyle: { color: INK[mode].secondary } }
+function legend(count, mode, display) {
+  if (count < 2 && display.legend !== 'SHOW') return undefined
+  return {
+    type: 'scroll', top: 0, left: 0, icon: 'roundRect', itemWidth: 12, itemHeight: 12,
+    textStyle: { color: INK[mode].secondary },
+  }
 }
 
-function cartesian(type, result, mode) {
+/** The palette, starting at the chosen colour for single-series charts. */
+function paletteFor(mode, display, seriesCount) {
+  const palette = SERIES_COLORS[mode]
+  const index = display.colorIndex
+  if (seriesCount === 1 && Number.isInteger(index) && index >= 0 && index < palette.length) return [palette[index]]
+  return palette
+}
+
+/**
+ * Turns [group, series, value] rows into one data array per series. Series colours follow the
+ * series name (alphabetical slots), not its size, so a colour never jumps when the numbers change.
+ * "Other" always comes last and is grey.
+ */
+export function pivot(result, mode = 'light') {
+  const groups = []
+  const groupIndex = new Map()
+  const names = []
+  for (const [group, series] of result.rows) {
+    const key = JSON.stringify(group)
+    if (!groupIndex.has(key)) { groupIndex.set(key, groups.length); groups.push(group) }
+    if (!names.includes(series)) names.push(series)
+  }
+  const named = names.filter((n) => n !== OTHER_LABEL).sort((a, b) => String(a).localeCompare(String(b)))
+  const ordered = names.includes(OTHER_LABEL) ? [...named, OTHER_LABEL] : named
+  const data = Object.fromEntries(ordered.map((n) => [n, groups.map(() => null)]))
+  for (const [group, series, value] of result.rows) data[series][groupIndex.get(JSON.stringify(group))] = value
+  const palette = SERIES_COLORS[mode]
+  const colors = ordered.map((n, i) => (n === OTHER_LABEL ? OTHER_COLOR[mode] : palette[i % palette.length]))
+  return { groups, series: ordered.map((name, i) => ({ name: String(name), data: data[name], color: colors[i] })) }
+}
+
+function axisTitle(text, ink, horizontalAxis) {
+  if (!text) return {}
+  return {
+    name: text, nameLocation: 'middle', nameGap: horizontalAxis ? 28 : 48,
+    nameTextStyle: { color: ink.secondary, fontWeight: 500 },
+  }
+}
+
+function cartesian(type, result, mode, display) {
   const ink = INK[mode]
-  const labels = result.rows.map((row) => formatGroupLabel(row[0], result.dimension))
-  const names = result.measures.map((m) => m.label)
+  const valueFormat = makeFormatter(display)
+  const axisFormat = makeFormatter(display, { axis: true })
+  const horizontal = type === 'BAR' && display.horizontal
+  const stacked = Boolean(display.stacked)
+
+  let labels
+  let seriesList
+  if (result.breakdown) {
+    const pivoted = pivot(result, mode)
+    labels = pivoted.groups.map((g) => formatGroupLabel(g, result.dimension))
+    seriesList = pivoted.series
+  } else {
+    labels = result.rows.map((row) => formatGroupLabel(row[0], result.dimension))
+    seriesList = result.measures.map((measure, i) => ({ name: measure.label, data: result.rows.map((row) => row[i + 1]) }))
+  }
+  const count = seriesList.length
   const many = labels.length > 30
-  const series = result.measures.map((measure, i) => {
-    const data = result.rows.map((row) => row[i + 1])
-    if (type === 'LINE') {
+  const label = (position) => (display.showValues
+    ? { show: true, position, color: ink.secondary, formatter: (p) => valueFormat(p.value), fontSize: 11 }
+    : undefined)
+
+  const series = seriesList.map((s, i) => {
+    const itemColor = s.color ? { color: s.color } : {}
+    if (type === 'LINE' || type === 'AREA') {
       return {
-        name: measure.label, type: 'line', data,
-        lineStyle: { width: 2 }, symbol: 'circle', symbolSize: 8, showSymbol: !many,
+        name: s.name, type: 'line', data: s.data,
+        stack: stacked ? 'total' : undefined,
+        lineStyle: { width: 2, ...itemColor },
+        itemStyle: { ...itemColor, borderColor: ink.surface, borderWidth: 2 },
+        areaStyle: type === 'AREA' ? { opacity: stacked ? 0.85 : 0.25, ...itemColor } : undefined,
+        symbol: 'circle', symbolSize: 8, showSymbol: !many && type === 'LINE',
+        label: label('top'),
         emphasis: { focus: 'series' },
       }
     }
+    const top = !stacked || i === count - 1
+    const radius = top ? (horizontal ? [0, 4, 4, 0] : [4, 4, 0, 0]) : 0
     return {
-      name: measure.label, type: 'bar', data,
+      name: s.name, type: 'bar', data: s.data,
+      stack: stacked ? 'total' : undefined,
       barMaxWidth: 48, barGap: '8%',
-      itemStyle: { borderRadius: [4, 4, 0, 0], borderColor: ink.surface, borderWidth: names.length > 1 ? 1 : 0 },
+      itemStyle: {
+        ...itemColor, borderRadius: radius,
+        // A thin surface-coloured edge keeps neighbouring bars and stacked segments apart.
+        borderColor: ink.surface, borderWidth: count > 1 ? 1 : 0,
+      },
+      label: label(stacked ? 'inside' : horizontal ? 'right' : 'top'),
       emphasis: { focus: 'series' },
     }
   })
+
+  const categoryAxis = {
+    type: 'category', data: labels,
+    axisLine: { lineStyle: { color: ink.grid } }, axisTick: { show: false },
+    axisLabel: { color: ink.secondary, hideOverlap: true },
+    boundaryGap: type === 'BAR',
+    ...axisTitle(display.categoryAxisTitle, ink, !horizontal),
+  }
+  const valueAxis = {
+    type: 'value',
+    splitLine: { lineStyle: { color: ink.grid } },
+    axisLabel: { color: ink.muted, formatter: axisFormat },
+    ...axisTitle(display.valueAxisTitle, ink, horizontal),
+  }
+  const hasLegend = Boolean(legend(count, mode, display))
   return {
-    ...baseOption(mode),
-    legend: legend(names, mode),
-    grid: { left: 8, right: 16, top: names.length > 1 ? 36 : 12, bottom: 8, containLabel: true },
+    ...baseOption(mode, paletteFor(mode, display, count)),
+    legend: legend(count, mode, display),
+    grid: {
+      left: display.valueAxisTitle && !horizontal ? 24 : 8, right: 16,
+      top: hasLegend ? 36 : 12, bottom: display.categoryAxisTitle || (horizontal && display.valueAxisTitle) ? 28 : 8,
+      containLabel: true,
+    },
     tooltip: {
       trigger: 'axis',
-      axisPointer: { type: type === 'LINE' ? 'line' : 'shadow' },
-      valueFormatter: formatNumber,
+      axisPointer: { type: type === 'BAR' ? 'shadow' : 'line' },
+      valueFormatter: valueFormat,
     },
-    xAxis: {
-      type: 'category', data: labels,
-      axisLine: { lineStyle: { color: ink.grid } }, axisTick: { show: false },
-      axisLabel: { color: ink.secondary, hideOverlap: true },
-    },
-    yAxis: {
-      type: 'value',
-      splitLine: { lineStyle: { color: ink.grid } },
-      axisLabel: { color: ink.muted, formatter: formatCompact },
-    },
+    xAxis: horizontal ? valueAxis : categoryAxis,
+    yAxis: horizontal ? { ...categoryAxis, inverse: true } : valueAxis,
     series,
   }
+}
+
+/** One point per group: x is the first value, y the second. */
+function scatter(result, mode, display) {
+  const ink = INK[mode]
+  const format = makeFormatter(display)
+  const axisFormat = makeFormatter(display, { axis: true })
+  const [xMeasure, yMeasure] = result.measures
+  const points = result.rows.map((row) => ({ value: [row[1], row[2]], name: formatGroupLabel(row[0], result.dimension) }))
+  const axis = (title, fallback, horizontalAxis) => ({
+    type: 'value', scale: true,
+    splitLine: { lineStyle: { color: ink.grid } },
+    axisLabel: { color: ink.muted, formatter: axisFormat },
+    ...axisTitle(title || fallback, ink, horizontalAxis),
+  })
+  return {
+    ...baseOption(mode, paletteFor(mode, display, 1)),
+    grid: { left: 24, right: 16, top: 12, bottom: 28, containLabel: true },
+    tooltip: {
+      trigger: 'item',
+      formatter: (p) => `<strong>${escapeHtml(p.name)}</strong><br/>${escapeHtml(xMeasure.label)}: ${format(p.value[0])}`
+        + `<br/>${escapeHtml(yMeasure.label)}: ${format(p.value[1])}`,
+    },
+    xAxis: axis(display.categoryAxisTitle, xMeasure.label, true),
+    yAxis: axis(display.valueAxisTitle, yMeasure.label, false),
+    series: [{
+      type: 'scatter', data: points, symbolSize: 10,
+      itemStyle: { borderColor: ink.surface, borderWidth: 2, opacity: 0.9 },
+      label: display.showValues ? { show: true, position: 'top', formatter: '{b}', color: ink.secondary, fontSize: 11 } : undefined,
+      emphasis: { focus: 'self' },
+    }],
+  }
+}
+
+function escapeHtml(text) {
+  return String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]))
 }
 
 /** Pie data with small slices folded into "Other", so colours never repeat. */
@@ -125,34 +292,38 @@ export function pieSlices(result) {
   if (slices.length <= MAX_PIE_SLICES + 1) return slices
   const kept = slices.slice(0, MAX_PIE_SLICES)
   const other = slices.slice(MAX_PIE_SLICES).reduce((sum, s) => sum + s.value, 0)
-  return [...kept, { name: 'Other', value: other }]
+  return [...kept, { name: OTHER_LABEL, value: other }]
 }
 
-function pie(result, mode) {
+function pie(result, mode, display) {
   const ink = INK[mode]
-  const data = pieSlices(result)
+  const format = makeFormatter(display)
+  const data = pieSlices(result).map((s) => (s.name === OTHER_LABEL ? { ...s, itemStyle: { color: OTHER_COLOR[mode] } } : s))
   return {
-    ...baseOption(mode),
+    ...baseOption(mode, SERIES_COLORS[mode]),
     // Slices are named on the chart and listed in the legend, so identity never rests on colour alone.
-    legend: {
-      type: 'scroll', top: 0, left: 0, icon: 'roundRect', itemWidth: 12, itemHeight: 12,
-      textStyle: { color: ink.secondary },
-    },
-    tooltip: { trigger: 'item', valueFormatter: formatNumber },
+    legend: legend(Math.max(data.length, 2), mode, display),
+    tooltip: { trigger: 'item', valueFormatter: format },
     series: [{
       name: result.measures[0].label, type: 'pie', radius: ['0%', '68%'], center: ['50%', '56%'],
       data,
       itemStyle: { borderColor: ink.surface, borderWidth: 2 },
-      label: { color: ink.secondary, formatter: '{b}\n{d}%' },
+      label: {
+        color: ink.secondary,
+        formatter: display.showValues ? (p) => `${p.name}\n${format(p.value)}` : '{b}\n{d}%',
+      },
       labelLine: { lineStyle: { color: ink.muted } },
     }],
   }
 }
 
-export function buildOption(type, result, mode = 'light') {
+/** The ECharts option for a chart. KPI cards and tables are drawn without ECharts. */
+export function buildOption(type, result, mode = 'light', display = {}) {
   const theme = mode === 'dark' ? 'dark' : 'light'
-  if (type === 'PIE') return pie(result, theme)
-  return cartesian(type, result, theme)
+  const settings = display ?? {}
+  if (type === 'PIE') return pie(result, theme, settings)
+  if (type === 'SCATTER') return scatter(result, theme, settings)
+  return cartesian(type, result, theme, settings)
 }
 
 /** Which aggregations make sense for a column type (null column means "count rows"). */
@@ -170,20 +341,38 @@ export const AGGREGATION_LABELS = {
 export const CHART_TYPES = [
   { value: 'BAR', label: 'Bar' },
   { value: 'LINE', label: 'Line' },
+  { value: 'AREA', label: 'Area' },
   { value: 'PIE', label: 'Pie' },
+  { value: 'SCATTER', label: 'Scatter' },
+  { value: 'TABLE', label: 'Table' },
   { value: 'KPI', label: 'KPI card' },
 ]
+
+/** Chart types that can be split into series by a second column, and stacked. */
+export const SPLITTABLE = ['BAR', 'LINE', 'AREA']
 
 export const isTemporal = (type) => type === 'DATE' || type === 'TIMESTAMP'
 
 /** Same drawability rules as the server, so problems show before saving. */
 export function shapeProblem(type, config) {
+  const measures = config.measures.length
   if (type === 'KPI') {
     if (config.dimension) return 'A KPI card shows one total, so it cannot have a "group by" column.'
-    if (config.measures.length !== 1) return 'A KPI card shows exactly one value.'
+    if (measures !== 1) return 'A KPI card shows exactly one value.'
     return null
   }
-  if (!config.dimension) return type === 'PIE' ? 'A pie chart needs a column to split by.' : 'Choose a column to group by.'
-  if (type === 'PIE' && config.measures.length !== 1) return 'A pie chart shows exactly one value per slice.'
+  if (type === 'TABLE') return null
+  if (!config.dimension) {
+    if (type === 'PIE') return 'A pie chart needs a column to split by.'
+    if (type === 'SCATTER') return 'A scatter chart needs a column whose values become the points.'
+    return 'Choose a column to group by.'
+  }
+  if (type === 'PIE' && measures !== 1) return 'A pie chart shows exactly one value per slice.'
+  if (type === 'SCATTER' && measures !== 2) return 'A scatter chart needs exactly two values: one across, one up.'
+  if (config.breakdown) {
+    if (!SPLITTABLE.includes(type)) return 'Only bar, line and area charts can be split into series.'
+    if (measures !== 1) return 'Splitting into series works with exactly one value.'
+    if (config.breakdown.column === config.dimension.column) return 'Split by a different column than the one you group by.'
+  }
   return null
 }

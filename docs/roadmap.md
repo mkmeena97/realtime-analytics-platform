@@ -36,7 +36,7 @@ Dashboards built on external APIs update on their own when the data changes.
 | Scheduled refresh | 7-8 | Scheduled refresh per source, change detection by content hash or ETag, retries. **Done**, built into the data source service rather than a separate Sync Service. |
 | Live push to dashboards | 8-9 | WebSocket channel that sends recomputed chart data to open dashboards. **Done**: the realtime service tells open pages what changed and they reload the new data. |
 | Dashboard builder | 9-10 | Widgets, drag-and-resize layout built with react-grid-layout, saving and sharing. **Done**, with our own grid instead of react-grid-layout (no extra dependency, keyboard support). Sharing is view only, with specific users by email. |
-| Filters, aggregations, and chart customization | 9-11 | Advanced aggregations, the remaining chart types, titles, colors, formats, Top N. |
+| Filters, aggregations, and chart customization | 9-11 | Advanced aggregations, the remaining chart types, titles, colors, formats, Top N. **Done**: area, scatter and table charts, series split with stacking, number formats, colours, labels and axis titles. |
 | DOCX, Markdown, and TXT sources | 11 | Table extraction from Word and Markdown files, delimited text. |
 | Dark and light themes | 12 | A theme switch for the whole product, applied to pages, tables, and charts. |
 

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Alert, Box, CircularProgress, Typography, useTheme } from '@mui/material'
+import {
+  Alert, Box, CircularProgress, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography, useTheme,
+} from '@mui/material'
 import api from '../api/client.js'
 import EChart from './EChart.jsx'
-import { buildOption, formatNumber } from './chartOptions.js'
+import { buildOption, formatGroupLabel, makeFormatter } from './chartOptions.js'
 import { useSourceVersion } from '../live/LiveContext.jsx'
 
 /** The request the analytics service expects for a chart's settings. */
@@ -13,18 +15,57 @@ export function aggregateBody(config) {
     filters: config.filters ?? [],
     sort: config.sort ?? 'VALUE_DESC',
     limit: config.limit ?? 50,
+    breakdown: config.breakdown ?? null,
+    breakdownLimit: config.breakdownLimit ?? 7,
   }
 }
 
-function Kpi({ result }) {
+function Kpi({ result, display }) {
   const value = result.rows[0]?.[0]
   return (
     <Box sx={{ py: 4, textAlign: 'center' }}>
       <Typography variant="h3" component="p" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
-        {formatNumber(value)}
+        {makeFormatter(display)(value)}
       </Typography>
       <Typography color="text.secondary">{result.measures[0]?.label}</Typography>
     </Box>
+  )
+}
+
+const GRANULARITY_NAMES = { DAY: 'day', WEEK: 'week', MONTH: 'month', QUARTER: 'quarter', YEAR: 'year' }
+
+/** The aggregated numbers as a table: one row per group, one column per value. */
+function ResultTable({ result, display, height }) {
+  const format = makeFormatter(display)
+  const dimension = result.dimension
+  return (
+    <TableContainer sx={{ maxHeight: height }}>
+      <Table size="small" stickyHeader>
+        <TableHead>
+          <TableRow>
+            {dimension && (
+              <TableCell>
+                {dimension.column}{dimension.granularity ? ` (${GRANULARITY_NAMES[dimension.granularity]})` : ''}
+              </TableCell>
+            )}
+            {result.measures.map((m) => <TableCell key={m.label} align="right">{m.label}</TableCell>)}
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {result.rows.map((row, i) => {
+            const values = dimension ? row.slice(1) : row
+            return (
+              <TableRow key={i} hover>
+                {dimension && <TableCell>{formatGroupLabel(row[0], dimension)}</TableCell>}
+                {values.map((v, j) => (
+                  <TableCell key={j} align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>{format(v)}</TableCell>
+                ))}
+              </TableRow>
+            )
+          })}
+        </TableBody>
+      </Table>
+    </TableContainer>
   )
 }
 
@@ -56,8 +97,9 @@ export default function ChartView({ sourceId, type, config, height = 320, dataUr
   }, [sourceId, body, dataVersion, dataUrl])
 
   const option = useMemo(
-    () => (result && type !== 'KPI' ? buildOption(type, result, theme.palette.mode) : null),
-    [result, type, theme.palette.mode],
+    () => (result && type !== 'KPI' && type !== 'TABLE'
+      ? buildOption(type, result, theme.palette.mode, config.display) : null),
+    [result, type, theme.palette.mode, config.display],
   )
 
   if (error) return <Alert severity="warning">{error}</Alert>
@@ -77,12 +119,13 @@ export default function ChartView({ sourceId, type, config, height = 320, dataUr
   }
   return (
     <Box sx={{ position: 'relative', opacity: loading ? 0.6 : 1, transition: 'opacity 150ms' }}>
-      {type === 'KPI'
-        ? <Kpi result={result} />
-        : <EChart option={option} height={height} ariaLabel={`${result.measures.map((m) => m.label).join(', ')} chart`} />}
+      {type === 'KPI' && <Kpi result={result} display={config.display} />}
+      {type === 'TABLE' && <ResultTable result={result} display={config.display} height={height} />}
+      {type !== 'KPI' && type !== 'TABLE' && <EChart option={option} height={height} ariaLabel={`${result.measures.map((m) => m.label).join(', ')} chart`} />}
       {result.truncated && (
         <Typography variant="caption" color="text.secondary">
-          Showing {result.rows.length} of {result.totalGroups.toLocaleString()} groups.
+          Showing {result.breakdown ? new Set(result.rows.map((r) => JSON.stringify(r[0]))).size : result.rows.length}
+          {' '}of {result.totalGroups.toLocaleString()} groups.
         </Typography>
       )}
     </Box>

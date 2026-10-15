@@ -127,4 +127,12 @@ describe('chart settings helpers', () => {
     expect(kpi.dimension).toBeNull()
     expect(adaptToType('BAR', kpi, COLUMNS).dimension.column).toBe('region')
   })
+
+  it('gives a scatter chart two values and drops a series split where it does not apply', () => {
+    const split = { ...defaultConfig(COLUMNS), breakdown: { column: 'channel' } }
+    const scatter = adaptToType('SCATTER', split, COLUMNS)
+    expect(scatter.measures).toHaveLength(2)
+    expect(scatter.breakdown).toBeNull()
+    expect(adaptToType('AREA', split, COLUMNS).breakdown).toEqual({ column: 'channel' })
+  })
 })

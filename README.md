@@ -182,6 +182,19 @@ All paths go through the gateway and need a signed-in session.
   your own computer, set `API_SOURCES_ALLOW_PRIVATE_NETWORKS=true` in `.env` (development only).
 - Limits: 20 MB per answer, 30 seconds per call, 100 connected APIs per user.
 
+### Charts
+
+- Types: bar (vertical or horizontal), line, area, pie, scatter, table and KPI card.
+- **Split into series** (bar, line, area): a second column turns each group into several series, for
+  example revenue per month split by region, stacked or side by side. The biggest 3, 5 or 7 series
+  get their own colour; the rest are combined into a grey "Other", computed from the rows.
+- **Scatter**: one point per group, with two values (across and up), for example orders against
+  revenue per customer.
+- **Look and format**: numbers as plain, short (1.2K), currency (INR, USD, EUR, ...) or percent,
+  fixed decimals, values written on the chart, a colour from the platform palette, legend, stacking,
+  horizontal bars and axis titles. Colours come from a fixed, colour-blind-checked palette and stay
+  with their series when the data changes.
+
 ### Dashboards
 
 - A dashboard is a page of your saved charts on a 12-column grid. **Edit layout** lets you add charts,

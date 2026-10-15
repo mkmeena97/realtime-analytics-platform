@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
-  Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Grid, IconButton,
-  Link, MenuItem, Paper, Stack, TextField, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+  Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent,
+  DialogContentText, DialogTitle, FormControlLabel, Grid, IconButton, Link, MenuItem, Paper, Stack, Switch, TextField,
+  ToggleButton, ToggleButtonGroup, Tooltip, Typography, useTheme,
 } from '@mui/material'
 import api from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
@@ -12,7 +13,7 @@ import FilterDialog from '../table/FilterDialog.jsx'
 import { describeFilter } from '../table/tableFormat.js'
 import ChartView from './ChartView.jsx'
 import {
-  AGGREGATION_LABELS, CHART_TYPES, aggregationsFor, isTemporal, shapeProblem,
+  AGGREGATION_LABELS, CHART_TYPES, SERIES_COLORS, SPLITTABLE, aggregationsFor, isTemporal, shapeProblem,
 } from './chartOptions.js'
 
 const PREVIEW_DELAY_MS = 400
@@ -26,6 +27,14 @@ const SORTS = [
   { value: 'LABEL_ASC', label: 'A to Z / oldest first' }, { value: 'LABEL_DESC', label: 'Z to A / newest first' },
 ]
 const LIMITS = [10, 20, 50, 100, 200]
+const SERIES_LIMITS = [3, 5, 7]
+const NUMBER_FORMATS = [
+  { value: 'AUTO', label: 'Automatic' }, { value: 'NUMBER', label: 'Number (1,234.5)' },
+  { value: 'COMPACT', label: 'Short (1.2K)' }, { value: 'CURRENCY', label: 'Currency' },
+  { value: 'PERCENT', label: 'Percent (0.25 → 25%)' },
+]
+const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'JPY', 'AUD', 'CAD', 'SGD', 'AED']
+const NONE = '__none__' // the "no column" choice in selects
 
 const numeric = (c) => c.type === 'INTEGER' || c.type === 'DECIMAL'
 
@@ -44,11 +53,17 @@ export function defaultConfig(columns) {
 
 /** Keeps the settings drawable when the chart type changes. */
 export function adaptToType(type, config, columns) {
-  if (type === 'KPI') return { ...config, dimension: null, measures: config.measures.slice(0, 1) }
-  const next = { ...config, measures: type === 'PIE' ? config.measures.slice(0, 1) : config.measures }
-  if (!next.dimension) {
-    const fallback = defaultConfig(columns).dimension
-    next.dimension = fallback
+  const breakdown = SPLITTABLE.includes(type) ? config.breakdown ?? null : null
+  if (type === 'KPI') return { ...config, dimension: null, breakdown: null, measures: config.measures.slice(0, 1) }
+  let measures = config.measures
+  if (type === 'PIE' || breakdown) measures = measures.slice(0, 1)
+  if (type === 'SCATTER') {
+    measures = measures.slice(0, 2)
+    if (measures.length < 2) measures = [...measures, { column: null, aggregation: 'COUNT' }]
+  }
+  const next = { ...config, measures, breakdown }
+  if (!next.dimension && type !== 'TABLE') {
+    next.dimension = defaultConfig(columns).dimension
   }
   return next
 }
@@ -170,7 +185,15 @@ export default function ChartBuilderPage() {
     }
   }
 
-  const multipleMeasures = type === 'BAR' || type === 'LINE'
+  const theme = useTheme()
+  const display = config?.display ?? {}
+  const setDisplay = (changes) => update({ display: { ...display, ...changes } })
+  const split = Boolean(config?.breakdown)
+  const maxMeasures = type === 'SCATTER' ? 2 : split ? 1 : ['BAR', 'LINE', 'AREA', 'TABLE'].includes(type) ? 5 : 1
+  const multipleMeasures = maxMeasures > 1
+  const seriesCount = split ? 2 : config?.measures.length ?? 1
+  const cartesian = ['BAR', 'LINE', 'AREA'].includes(type)
+  const palette = SERIES_COLORS[theme.palette.mode === 'dark' ? 'dark' : 'light']
 
   return (
     <AppLayout maxWidth="xl">
@@ -197,15 +220,18 @@ export default function ChartBuilderPage() {
                   <>
                     <Box>
                       <Typography variant="subtitle2" gutterBottom>Chart type</Typography>
-                      <ToggleButtonGroup exclusive size="small" value={type} onChange={(_, v) => changeType(v)} aria-label="Chart type">
+                      <ToggleButtonGroup exclusive size="small" value={type} onChange={(_, v) => changeType(v)} aria-label="Chart type"
+                        sx={{ flexWrap: "wrap" }}>
                         {CHART_TYPES.map((t) => <ToggleButton key={t.value} value={t.value}>{t.label}</ToggleButton>)}
                       </ToggleButtonGroup>
                     </Box>
 
                     {type !== 'KPI' && (
                       <Stack direction="row" spacing={1}>
-                        <TextField select label={type === 'PIE' ? 'Split by' : 'Group by'} fullWidth
-                          value={config.dimension?.column ?? ''} onChange={(e) => changeDimension(e.target.value)}>
+                        <TextField select label={type === 'PIE' ? 'Split by' : type === 'SCATTER' ? 'One point per' : 'Group by'}
+                          fullWidth value={config.dimension?.column ?? (type === 'TABLE' ? NONE : '')}
+                          onChange={(e) => (e.target.value === NONE ? update({ dimension: null }) : changeDimension(e.target.value))}>
+                          {type === 'TABLE' && <MenuItem value={NONE}>Nothing (one row of totals)</MenuItem>}
                           {columns.map((c) => <MenuItem key={c.name} value={c.name}>{c.name}</MenuItem>)}
                         </TextField>
                         {config.dimension && isTemporal(columnType[config.dimension.column]) && (
@@ -217,8 +243,31 @@ export default function ChartBuilderPage() {
                       </Stack>
                     )}
 
+                    {SPLITTABLE.includes(type) && config.dimension && (
+                      <Stack direction="row" spacing={1}>
+                        <TextField select label="Split into series by" fullWidth value={config.breakdown?.column ?? NONE}
+                          helperText={split ? 'The biggest series get their own colour; the rest are combined into "Other".' : ' '}
+                          onChange={(e) => update(e.target.value === NONE
+                            ? { breakdown: null }
+                            : { breakdown: { column: e.target.value }, measures: config.measures.slice(0, 1) })}>
+                          <MenuItem value={NONE}>No split</MenuItem>
+                          {columns.filter((c) => c.name !== config.dimension.column).map((c) => (
+                            <MenuItem key={c.name} value={c.name}>{c.name}</MenuItem>
+                          ))}
+                        </TextField>
+                        {split && (
+                          <TextField select label="Series" sx={{ minWidth: 100 }} value={config.breakdownLimit ?? 7}
+                            onChange={(e) => update({ breakdownLimit: Number(e.target.value) })}>
+                            {SERIES_LIMITS.map((n) => <MenuItem key={n} value={n}>Top {n}</MenuItem>)}
+                          </TextField>
+                        )}
+                      </Stack>
+                    )}
+
                     <Box>
-                      <Typography variant="subtitle2" gutterBottom>{config.measures.length > 1 ? 'Values' : 'Value'}</Typography>
+                      <Typography variant="subtitle2" gutterBottom>
+                        {type === 'SCATTER' ? 'Values (across, then up)' : config.measures.length > 1 ? 'Values' : 'Value'}
+                      </Typography>
                       <Stack spacing={1}>
                         {config.measures.map((measure, i) => (
                           <Stack key={i} direction="row" spacing={1} alignItems="center">
@@ -233,7 +282,7 @@ export default function ChartBuilderPage() {
                               <MenuItem value={ROWS}>Rows</MenuItem>
                               {columns.map((c) => <MenuItem key={c.name} value={c.name}>{c.name}</MenuItem>)}
                             </TextField>
-                            {config.measures.length > 1 && (
+                            {config.measures.length > 1 && type !== 'SCATTER' && (
                               <Tooltip title="Remove value">
                                 <IconButton aria-label={`Remove value ${i + 1}`}
                                   onClick={() => update({ measures: config.measures.filter((_, j) => j !== i) })}>×</IconButton>
@@ -241,7 +290,7 @@ export default function ChartBuilderPage() {
                             )}
                           </Stack>
                         ))}
-                        {multipleMeasures && config.measures.length < 5 && (
+                        {multipleMeasures && config.measures.length < maxMeasures && (
                           <Button size="small" sx={{ alignSelf: 'flex-start' }}
                             onClick={() => update({ measures: [...config.measures, { column: null, aggregation: 'COUNT' }] })}>
                             Add value
@@ -250,7 +299,7 @@ export default function ChartBuilderPage() {
                       </Stack>
                     </Box>
 
-                    {type !== 'KPI' && (
+                    {type !== 'KPI' && config.dimension && (
                       <Stack direction="row" spacing={1}>
                         <TextField select label="Order" fullWidth value={config.sort} onChange={(e) => update({ sort: e.target.value })}>
                           {SORTS.map((s) => <MenuItem key={s.value} value={s.value}>{s.label}</MenuItem>)}
@@ -275,6 +324,89 @@ export default function ChartBuilderPage() {
                         ))}
                       </Stack>
                     </Box>
+
+                    <Accordion disableGutters variant="outlined" sx={{ '&:before': { display: 'none' } }}>
+                      <AccordionSummary expandIcon={<span aria-hidden>▾</span>}>
+                        <Typography variant="subtitle2">Look and format</Typography>
+                      </AccordionSummary>
+                      <AccordionDetails>
+                        <Stack spacing={2}>
+                          <Stack direction="row" spacing={1}>
+                            <TextField select size="small" label="Numbers" fullWidth value={display.numberFormat ?? 'AUTO'}
+                              onChange={(e) => setDisplay({
+                                numberFormat: e.target.value,
+                                currency: e.target.value === 'CURRENCY' ? display.currency ?? 'INR' : null,
+                              })}>
+                              {NUMBER_FORMATS.map((f) => <MenuItem key={f.value} value={f.value}>{f.label}</MenuItem>)}
+                            </TextField>
+                            {display.numberFormat === 'CURRENCY' && (
+                              <TextField select size="small" label="Currency" sx={{ minWidth: 100 }} value={display.currency ?? 'INR'}
+                                onChange={(e) => setDisplay({ currency: e.target.value })}>
+                                {CURRENCIES.map((c) => <MenuItem key={c} value={c}>{c}</MenuItem>)}
+                              </TextField>
+                            )}
+                            <TextField select size="small" label="Decimals" sx={{ minWidth: 110 }}
+                              value={display.decimals ?? NONE}
+                              onChange={(e) => setDisplay({ decimals: e.target.value === NONE ? null : Number(e.target.value) })}>
+                              <MenuItem value={NONE}>Automatic</MenuItem>
+                              {[0, 1, 2, 3, 4].map((d) => <MenuItem key={d} value={d}>{d}</MenuItem>)}
+                            </TextField>
+                          </Stack>
+
+                          {(cartesian || type === 'SCATTER') && seriesCount === 1 && (
+                            <Box>
+                              <Typography variant="body2" gutterBottom>Colour</Typography>
+                              <Stack direction="row" spacing={0.75} role="radiogroup" aria-label="Colour">
+                                {palette.map((color, i) => {
+                                  const selected = (display.colorIndex ?? 0) === i
+                                  return (
+                                    <Box key={color} component="button" type="button" role="radio" aria-checked={selected}
+                                      aria-label={`Colour ${i + 1}`} onClick={() => setDisplay({ colorIndex: i })}
+                                      sx={{
+                                        width: 24, height: 24, borderRadius: '50%', bgcolor: color, cursor: 'pointer',
+                                        border: 2, borderColor: selected ? 'text.primary' : 'transparent',
+                                      }} />
+                                  )
+                                })}
+                              </Stack>
+                            </Box>
+                          )}
+
+                          {type !== 'KPI' && type !== 'TABLE' && (
+                            <FormControlLabel label={type === 'SCATTER' ? 'Name each point' : 'Show values on the chart'}
+                              control={<Switch checked={Boolean(display.showValues)}
+                                onChange={(e) => setDisplay({ showValues: e.target.checked })} />} />
+                          )}
+                          {(type === 'BAR' || type === 'AREA') && seriesCount > 1 && (
+                            <FormControlLabel label="Stack the series"
+                              control={<Switch checked={Boolean(display.stacked)}
+                                onChange={(e) => setDisplay({ stacked: e.target.checked })} />} />
+                          )}
+                          {type === 'BAR' && (
+                            <FormControlLabel label="Horizontal bars"
+                              control={<Switch checked={Boolean(display.horizontal)}
+                                onChange={(e) => setDisplay({ horizontal: e.target.checked })} />} />
+                          )}
+                          {cartesian && (
+                            <FormControlLabel label="Always show the legend"
+                              control={<Switch checked={display.legend === 'SHOW'}
+                                onChange={(e) => setDisplay({ legend: e.target.checked ? 'SHOW' : 'AUTO' })} />} />
+                          )}
+                          {(cartesian || type === 'SCATTER') && (
+                            <Stack direction="row" spacing={1}>
+                              <TextField size="small" fullWidth value={display.categoryAxisTitle ?? ''}
+                                label={type === 'SCATTER' ? 'Across axis title' : 'Category axis title'}
+                                slotProps={{ htmlInput: { maxLength: 60 } }}
+                                onChange={(e) => setDisplay({ categoryAxisTitle: e.target.value || null })} />
+                              <TextField size="small" fullWidth value={display.valueAxisTitle ?? ''}
+                                label={type === 'SCATTER' ? 'Up axis title' : 'Value axis title'}
+                                slotProps={{ htmlInput: { maxLength: 60 } }}
+                                onChange={(e) => setDisplay({ valueAxisTitle: e.target.value || null })} />
+                            </Stack>
+                          )}
+                        </Stack>
+                      </AccordionDetails>
+                    </Accordion>
                   </>
                 )}
 
