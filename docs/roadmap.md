@@ -38,7 +38,7 @@ Dashboards built on external APIs update on their own when the data changes.
 | Dashboard builder | 9-10 | Widgets, drag-and-resize layout built with react-grid-layout, saving and sharing. **Done**, with our own grid instead of react-grid-layout (no extra dependency, keyboard support). Sharing is view only, with specific users by email. |
 | Filters, aggregations, and chart customization | 9-11 | Advanced aggregations, the remaining chart types, titles, colors, formats, Top N. **Done**: area, scatter and table charts, series split with stacking, number formats, colours, labels and axis titles. |
 | DOCX, Markdown, and TXT sources | 11 | Table extraction from Word and Markdown files, delimited text. **Done.** |
-| Dark and light themes | 12 | A theme switch for the whole product, applied to pages, tables, and charts. |
+| Dark and light themes | 12 | A theme switch for the whole product, applied to pages, tables, and charts. **Done.** |
 
 **Depends on:** The analytics engine and saved chart settings from Phase 1.
 

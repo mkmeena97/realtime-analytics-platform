@@ -218,6 +218,12 @@ All paths go through the gateway and need a signed-in session.
 - Their pages load chart data through the dashboard service, which checks the share on every request
   and then asks for the data on your behalf with its own service login (see docs/architecture.md).
 
+### Light and dark theme
+
+The ☀ / ☾ / ◐ button in the top bar switches between Light, Dark and Match my device. The choice is
+remembered in this browser, and pages, tables and charts switch together; charts use colour steps
+made for each mode rather than an automatic inversion.
+
 ### Live updates
 
 Open pages keep one WebSocket connection (`/api/live`). When a data source's data changes (an upload

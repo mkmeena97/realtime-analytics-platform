@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Box, CircularProgress, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography, useTheme,
+  Alert, Box, CircularProgress, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
 } from '@mui/material'
 import api from '../api/client.js'
 import EChart from './EChart.jsx'
 import { buildOption, formatGroupLabel, makeFormatter } from './chartOptions.js'
 import { useSourceVersion } from '../live/LiveContext.jsx'
+import { useResolvedMode } from '../theme/useResolvedMode.js'
 
 /** The request the analytics service expects for a chart's settings. */
 export function aggregateBody(config) {
@@ -74,7 +75,7 @@ function ResultTable({ result, display, height }) {
  * {@code dataUrl} loads the data from elsewhere instead (a shared dashboard's widget endpoint).
  */
 export default function ChartView({ sourceId, type, config, height = 320, dataUrl = null }) {
-  const theme = useTheme()
+  const mode = useResolvedMode()
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -98,8 +99,8 @@ export default function ChartView({ sourceId, type, config, height = 320, dataUr
 
   const option = useMemo(
     () => (result && type !== 'KPI' && type !== 'TABLE'
-      ? buildOption(type, result, theme.palette.mode, config.display) : null),
-    [result, type, theme.palette.mode, config.display],
+      ? buildOption(type, result, mode, config.display) : null),
+    [result, type, mode, config.display],
   )
 
   if (error) return <Alert severity="warning">{error}</Alert>

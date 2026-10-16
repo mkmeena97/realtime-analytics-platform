@@ -3,6 +3,7 @@ import { AppBar, Box, Button, Container, Link, Toolbar, Tooltip, Typography } fr
 import { logout } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { useLiveStatus } from '../live/LiveContext.jsx'
+import ThemeSwitch from '../theme/ThemeSwitch.jsx'
 
 const LIVE = {
   connected: { label: 'Live', title: 'Charts and tables update as soon as data changes.', color: '#1baf7a' },
@@ -41,6 +42,7 @@ export default function AppLayout({ children, maxWidth = 'lg' }) {
             <Button color="inherit" component={RouterLink} to="/dashboards">Dashboards</Button>
           </Box>
           <LiveIndicator />
+          <ThemeSwitch />
           <Typography sx={{ mr: 2 }}>{user.name}</Typography>
           <Button color="inherit" onClick={logout}>Log out</Button>
         </Toolbar>
