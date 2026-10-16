@@ -156,8 +156,11 @@ All paths go through the gateway and need a signed-in session.
 ### File uploads
 
 - Formats: CSV (any common delimiter, UTF-8), Excel `.xlsx`/`.xls` (one sheet per upload), JSON
-  (array of objects or one object per line; nested objects become `parent.child` columns).
-- Limits: 100 MB per file (Excel 50 MB), 5 million rows, 1,000 columns. All configurable.
+  (array of objects or one object per line; nested objects become `parent.child` columns),
+  Word `.docx` and Markdown `.md` (a table in the document: column names in its first row; choose
+  the table by number, default the first one with data) and text `.txt`/`.tsv` (values separated
+  by tabs, commas, semicolons or `|`, detected automatically).
+- Limits: 100 MB per file (Excel and Word 50 MB), 5 million rows, 1,000 columns. All configurable.
 - The file's real content must match its extension; anything else is rejected before processing.
 - Uploads are converted in the background to compressed Parquet; column names and types
   (text, integer, decimal, boolean, date, timestamp) are detected automatically.

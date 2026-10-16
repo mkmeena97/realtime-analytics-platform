@@ -43,17 +43,27 @@ public class ParquetConverter {
     /**
      * @param input   the uploaded file; must be inside {@code workDir}
      * @param format  detected format
-     * @param sheet   Excel sheet name, or null for the first sheet
+     * @param sheet   Excel sheet name, or for Word and Markdown the table number (1, 2, ...); null for the first
      * @param workDir a private, empty folder for this conversion
      * @param output  where to write the Parquet file; must be inside {@code workDir}
      */
     public Result convert(Path input, FileFormat format, String sheet, Path workDir, Path output) throws IOException {
-        if (format == FileFormat.EXCEL && Files.size(input) > limits.maxExcelBytes()) {
-            throw new IngestionException("Excel files can be at most " + (limits.maxExcelBytes() / (1024 * 1024))
-                    + " MB. Save the sheet as CSV to upload a larger file.");
+        if ((format == FileFormat.EXCEL || format == FileFormat.DOCX) && Files.size(input) > limits.maxExcelBytes()) {
+            throw new IngestionException((format == FileFormat.EXCEL ? "Excel" : "Word") + " files can be at most "
+                    + (limits.maxExcelBytes() / (1024 * 1024)) + " MB. Save the data as CSV to upload a larger file.");
         }
         String reader = switch (format) {
-            case CSV -> "read_csv(%s, header = true, auto_detect = true, sample_size = -1)".formatted(literal(input));
+            case CSV, TEXT -> "read_csv(%s, header = true, auto_detect = true, sample_size = -1)".formatted(literal(input));
+            case DOCX, MARKDOWN -> {
+                Path csv = workDir.resolve("table.csv");
+                if (format == FileFormat.DOCX) {
+                    DocumentTables.writeTable(DocumentTables.fromDocx(input), sheet, csv, limits.maxRows(), limits.maxColumns(), "document");
+                } else {
+                    DocumentTables.writeTable(DocumentTables.fromMarkdown(input), sheet, csv, limits.maxRows(), limits.maxColumns(), "document");
+                }
+                yield "read_csv(%s, header = true, auto_detect = true, sample_size = -1, delim = ',', quote = '\"', escape = '\"')"
+                        .formatted(literal(csv));
+            }
             case EXCEL -> {
                 Path csv = workDir.resolve("sheet.csv");
                 ExcelToCsv.convert(input, csv, sheet, limits.maxRows(), limits.maxColumns());
@@ -193,6 +203,9 @@ public class ParquetConverter {
             case CSV -> "The CSV file could not be read. Check that it has a header row and the same number of columns on every line.";
             case EXCEL -> "The Excel sheet could not be read. Check that the first row holds the column names.";
             case JSON -> "The JSON records could not be read. Check that every record is an object.";
+            case TEXT -> "The text file could not be read as a table. Put column names on the first line and separate "
+                    + "values with tabs, commas, semicolons or | on every line.";
+            case DOCX, MARKDOWN -> "The table could not be read. Check that its first row holds the column names.";
         };
     }
 

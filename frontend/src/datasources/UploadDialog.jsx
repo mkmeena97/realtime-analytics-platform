@@ -5,10 +5,12 @@ import {
 } from '@mui/material'
 import api from '../api/client.js'
 
-const ACCEPT = '.csv,.txt,.xlsx,.xls,.json,.ndjson,.jsonl'
+const ACCEPT = '.csv,.txt,.tsv,.xlsx,.xls,.json,.ndjson,.jsonl,.docx,.md,.markdown'
 const MAX_BYTES = 100 * 1024 * 1024
 
 const isExcel = (file) => /\.(xlsx|xls)$/i.test(file?.name ?? '')
+/** Word and Markdown files: their tables are the data. */
+const isDocument = (file) => /\.(docx|md|markdown)$/i.test(file?.name ?? '')
 
 export function formatBytes(bytes) {
   if (bytes == null) return ''
@@ -21,12 +23,13 @@ export default function UploadDialog({ open, onClose, onUploaded }) {
   const [file, setFile] = useState(null)
   const [name, setName] = useState('')
   const [sheet, setSheet] = useState('')
+  const [table, setTable] = useState('')
   const [keepOriginal, setKeepOriginal] = useState(false)
   const [progress, setProgress] = useState(null)
   const [error, setError] = useState('')
 
   const reset = () => {
-    setFile(null); setName(''); setSheet(''); setKeepOriginal(false); setProgress(null); setError('')
+    setFile(null); setName(''); setSheet(''); setTable(''); setKeepOriginal(false); setProgress(null); setError('')
   }
 
   const close = () => {
@@ -55,6 +58,7 @@ export default function UploadDialog({ open, onClose, onUploaded }) {
     form.append('name', name.trim())
     form.append('keepOriginal', String(keepOriginal))
     if (isExcel(file) && sheet.trim()) form.append('sheet', sheet.trim())
+    if (isDocument(file) && table.trim()) form.append('table', table.trim())
     setError('')
     setProgress(0)
     try {
@@ -83,7 +87,7 @@ export default function UploadDialog({ open, onClose, onUploaded }) {
                 <input hidden type="file" accept={ACCEPT} onChange={pickFile} data-testid="file-input" />
               </Button>
               <Typography variant="body2" sx={{ mt: 1 }} color={file ? 'text.primary' : 'text.secondary'}>
-                {file ? `${file.name} (${formatBytes(file.size)})` : 'CSV, Excel (.xlsx, .xls) or JSON, up to 100 MB'}
+                {file ? `${file.name} (${formatBytes(file.size)})` : 'CSV, Excel, JSON, Word (.docx), Markdown or text, up to 100 MB'}
               </Typography>
             </Box>
             <TextField
@@ -94,6 +98,13 @@ export default function UploadDialog({ open, onClose, onUploaded }) {
               <TextField
                 label="Sheet" value={sheet} onChange={(e) => setSheet(e.target.value)}
                 helperText="Leave empty to use the first sheet" fullWidth
+              />
+            )}
+            {isDocument(file) && (
+              <TextField
+                label="Table" value={table} onChange={(e) => setTable(e.target.value.replace(/\D/g, ''))}
+                inputProps={{ inputMode: 'numeric', maxLength: 3 }} fullWidth
+                helperText="The data is read from a table in the document, column names in its first row. Leave empty for the first table, or type 2 for the second, and so on."
               />
             )}
             <Box>

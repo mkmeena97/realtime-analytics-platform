@@ -51,7 +51,7 @@ final class ExcelToCsv {
                     } else if (++rows > maxRows) {
                         throw new IngestionException("The sheet has more than " + maxRows + " rows.");
                     }
-                    writeCsvLine(out, values);
+                    CsvWriter.writeLine(out, values);
                 }
                 if (width < 0 || rows == 0) {
                     throw new IngestionException("Sheet \"" + sheet.getSheetName() + "\" has no data rows. "
@@ -125,21 +125,4 @@ final class ExcelToCsv {
         return BigDecimal.valueOf(value).stripTrailingZeros().toPlainString();
     }
 
-    /** RFC 4180: quote only when needed, double any quotes. */
-    private static void writeCsvLine(BufferedWriter out, List<String> values) throws IOException {
-        for (int i = 0; i < values.size(); i++) {
-            if (i > 0) {
-                out.write(',');
-            }
-            String v = values.get(i);
-            if (v.indexOf(',') >= 0 || v.indexOf('"') >= 0 || v.indexOf('\n') >= 0 || v.indexOf('\r') >= 0) {
-                out.write('"');
-                out.write(v.replace("\"", "\"\""));
-                out.write('"');
-            } else {
-                out.write(v);
-            }
-        }
-        out.newLine();
-    }
 }

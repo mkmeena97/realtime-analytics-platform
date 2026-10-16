@@ -22,6 +22,11 @@ class UploadInspectorTest {
         assertThat(UploadInspector.formatFromName("report.xlsx")).isEqualTo(FileFormat.EXCEL);
         assertThat(UploadInspector.formatFromName("old.xls")).isEqualTo(FileFormat.EXCEL);
         assertThat(UploadInspector.formatFromName("events.ndjson")).isEqualTo(FileFormat.JSON);
+        assertThat(UploadInspector.formatFromName("report.docx")).isEqualTo(FileFormat.DOCX);
+        assertThat(UploadInspector.formatFromName("README.md")).isEqualTo(FileFormat.MARKDOWN);
+        assertThat(UploadInspector.formatFromName("export.txt")).isEqualTo(FileFormat.TEXT);
+        assertThat(UploadInspector.formatFromName("export.tsv")).isEqualTo(FileFormat.TEXT);
+        assertThatThrownBy(() -> UploadInspector.formatFromName("old.doc")).hasMessageContaining("Save the document as .docx");
         assertThatThrownBy(() -> UploadInspector.formatFromName("virus.exe")).isInstanceOf(IngestionException.class);
         assertThatThrownBy(() -> UploadInspector.formatFromName("noextension")).isInstanceOf(IngestionException.class);
     }
@@ -42,6 +47,9 @@ class UploadInspectorTest {
 
         Path json = Files.writeString(dir.resolve("d.json"), "\uFEFF  [ {\"a\": 1} ]");
         assertThatCode(() -> UploadInspector.verifyContent(json, "d.json")).doesNotThrowAnyException();
+
+        Path textAsWord = Files.writeString(dir.resolve("f.docx"), "not a word file");
+        assertThatThrownBy(() -> UploadInspector.verifyContent(textAsWord, "f.docx")).isInstanceOf(IngestionException.class);
 
         Path empty = Files.writeString(dir.resolve("e.csv"), "");
         assertThatThrownBy(() -> UploadInspector.verifyContent(empty, "e.csv")).hasMessage("The file is empty.");

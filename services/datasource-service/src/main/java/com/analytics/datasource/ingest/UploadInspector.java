@@ -25,10 +25,15 @@ public final class UploadInspector {
     public static FileFormat formatFromName(String filename) {
         String ext = extension(filename);
         return switch (ext) {
-            case "csv", "txt" -> FileFormat.CSV;
+            case "csv" -> FileFormat.CSV;
+            case "txt", "tsv", "tab" -> FileFormat.TEXT;
             case "xlsx", "xls" -> FileFormat.EXCEL;
             case "json", "ndjson", "jsonl" -> FileFormat.JSON;
-            default -> throw new IngestionException("Unsupported file type. Upload a CSV, Excel (.xlsx, .xls) or JSON file.");
+            case "docx" -> FileFormat.DOCX;
+            case "md", "markdown" -> FileFormat.MARKDOWN;
+            case "doc" -> throw new IngestionException("Old Word files (.doc) are not supported. Save the document as .docx and upload again.");
+            default -> throw new IngestionException("Unsupported file type. Upload a CSV, Excel (.xlsx, .xls), JSON, "
+                    + "Word (.docx), Markdown (.md) or text (.txt) file.");
         };
     }
 
@@ -43,7 +48,7 @@ public final class UploadInspector {
         }
         String ext = extension(filename);
         boolean ok = switch (ext) {
-            case "xlsx" -> startsWith(head, ZIP_MAGIC);
+            case "xlsx", "docx" -> startsWith(head, ZIP_MAGIC);
             case "xls" -> startsWith(head, OLE2_MAGIC) || startsWith(head, ZIP_MAGIC);
             case "json", "ndjson", "jsonl" -> isText(head) && startsWithJson(head);
             default -> isText(head);

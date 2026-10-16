@@ -54,11 +54,13 @@ public class DataSourceController {
     }
 
     /**
-     * Uploads a CSV, Excel or JSON file. Responds 202 at once; poll the source until its status is
+     * Uploads a CSV, Excel, JSON, Word (.docx), Markdown or text file. Responds 202 at once; poll the source until its status is
      * READY or FAILED.
      *
      * @param keepOriginal keep a copy of the uploaded file after conversion (default: discard it)
      * @param sheet        Excel only: the sheet to read (default: the first sheet)
+     * @param table        Word and Markdown only: the table to read, 1 for the first (default: the first
+     *                     table with data)
      */
     @PostMapping(path = "/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.ACCEPTED)
@@ -67,8 +69,10 @@ public class DataSourceController {
                                      @RequestParam(name = "name", required = false) String name,
                                      @RequestParam(name = "keepOriginal", defaultValue = "false") boolean keepOriginal,
                                      @RequestParam(name = "sheet", required = false) String sheet,
+                                     @RequestParam(name = "table", required = false) String table,
                                      @AuthenticationPrincipal Jwt jwt) throws IOException {
-        return DataSourceResponse.detail(service.upload(CurrentUser.from(jwt).id(), file, name, keepOriginal, sheet));
+        return DataSourceResponse.detail(service.upload(CurrentUser.from(jwt).id(), file, name, keepOriginal,
+                sheet != null && !sheet.isBlank() ? sheet : table));
     }
 
     @GetMapping("/{id}/original")

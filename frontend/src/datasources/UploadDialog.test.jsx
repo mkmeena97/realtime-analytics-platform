@@ -55,6 +55,19 @@ describe('UploadDialog', () => {
     expect(screen.getByLabelText('Sheet')).toBeInTheDocument()
   })
 
+  it('asks which table to read from Word and Markdown files', async () => {
+    postImpl = () => Promise.resolve({ data: { id: '3', name: 'report' } })
+    render(<UploadDialog open onClose={() => {}} onUploaded={() => {}} />)
+
+    await userEvent.upload(screen.getByTestId('file-input'),
+      new File(['| a | b |\n|---|---|\n| 1 | 2 |\n'], 'report.md', { type: 'text/markdown' }))
+    expect(screen.queryByLabelText('Sheet')).not.toBeInTheDocument()
+    await userEvent.type(screen.getByLabelText('Table'), '2x')
+    await userEvent.click(screen.getByRole('button', { name: 'Upload' }))
+
+    await waitFor(() => expect(posts.at(-1).body.get('table')).toBe('2'))
+  })
+
   it('shows the reason when the server rejects the file', async () => {
     postImpl = () => Promise.reject(Object.assign(new Error('422'), {
       response: { status: 422, data: { detail: 'The file content does not match its .xlsx extension.' } },

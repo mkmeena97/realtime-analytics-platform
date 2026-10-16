@@ -232,4 +232,99 @@ class ParquetConverterTest {
             }
         }
     }
+
+    // ---------- Word, Markdown and text ----------
+
+    private Path docx(String name, String[][]... tables) throws Exception {
+        Path file = workDir.resolve(name);
+        try (org.apache.poi.xwpf.usermodel.XWPFDocument document = new org.apache.poi.xwpf.usermodel.XWPFDocument();
+             OutputStream out = Files.newOutputStream(file)) {
+            document.createParagraph().createRun().setText("Quarterly report. The numbers are in the table below.");
+            for (String[][] rows : tables) {
+                org.apache.poi.xwpf.usermodel.XWPFTable table = document.createTable(rows.length, rows[0].length);
+                for (int r = 0; r < rows.length; r++) {
+                    for (int c = 0; c < rows[r].length; c++) {
+                        table.getRow(r).getCell(c).setText(rows[r][c]);
+                    }
+                }
+                document.createParagraph();
+            }
+            document.write(out);
+        }
+        return file;
+    }
+
+    @Test
+    void wordTablesAreReadWithTypesAndTheTableCanBeChosen() throws Exception {
+        Path file = docx("upload.docx",
+                new String[][]{{"Contents", "Page"}, {"Summary", "1"}},
+                new String[][]{{"region", "revenue", "day"}, {"North", "1200.50", "2026-01-05"}, {"South", "800", "2026-01-06"}});
+
+        ParquetConverter.Result first = converter.convert(file, FileFormat.DOCX, null, workDir, workDir.resolve("a.parquet"));
+        assertThat(types(first)).containsKeys("Contents", "Page");
+
+        ParquetConverter.Result second = converter.convert(file, FileFormat.DOCX, "2", workDir, workDir.resolve("b.parquet"));
+        assertThat(second.rowCount()).isEqualTo(2);
+        assertThat(types(second)).containsExactly(
+                Map.entry("region", ColumnType.TEXT),
+                Map.entry("revenue", ColumnType.DECIMAL),
+                Map.entry("day", ColumnType.DATE));
+    }
+
+    @Test
+    void documentsWithoutTablesOrWithAWrongTableNumberExplainWhatToDo() throws Exception {
+        Path noTables = workDir.resolve("notes.docx");
+        try (org.apache.poi.xwpf.usermodel.XWPFDocument document = new org.apache.poi.xwpf.usermodel.XWPFDocument();
+             OutputStream out = Files.newOutputStream(noTables)) {
+            document.createParagraph().createRun().setText("Just text.");
+            document.write(out);
+        }
+        assertThatThrownBy(() -> converter.convert(noTables, FileFormat.DOCX, null, workDir, workDir.resolve("x.parquet")))
+                .hasMessageContaining("has no tables");
+
+        Path one = docx("one.docx", new String[][]{{"a", "b"}, {"1", "2"}});
+        assertThatThrownBy(() -> converter.convert(one, FileFormat.DOCX, "3", workDir, workDir.resolve("y.parquet")))
+                .hasMessage("There is no table 3. The document has 1 table.");
+    }
+
+    @Test
+    void markdownTablesAreRead() throws Exception {
+        Path md = write("upload.md", """
+                # Sales
+
+                Example of the format (not data):
+
+                ```
+                | x | y |
+                |---|---|
+                | 1 | 2 |
+                ```
+
+                | Region | Revenue | Note |
+                |:-------|--------:|------|
+                | North  | **1200.5** | a \\| b |
+                | South  | 800     |
+                | East   | 950     | ok |
+
+                More text after the table.
+                """);
+
+        ParquetConverter.Result result = converter.convert(md, FileFormat.MARKDOWN, null, workDir, workDir.resolve("m.parquet"));
+
+        assertThat(result.rowCount()).isEqualTo(3);
+        assertThat(types(result)).containsExactly(
+                Map.entry("Region", ColumnType.TEXT),
+                Map.entry("Revenue", ColumnType.DECIMAL),
+                Map.entry("Note", ColumnType.TEXT));
+        assertThat(parquetValue(workDir.resolve("m.parquet"), "SELECT Note FROM p WHERE Region = 'North'")).isEqualTo("a | b");
+    }
+
+    @Test
+    void tabSeparatedTextIsDetected() throws Exception {
+        Path txt = write("upload.txt", "city\tpopulation\nDelhi\t32941000\nMumbai\t21673000\n");
+
+        ParquetConverter.Result result = converter.convert(txt, FileFormat.TEXT, null, workDir, workDir.resolve("t.parquet"));
+
+        assertThat(types(result)).containsExactly(Map.entry("city", ColumnType.TEXT), Map.entry("population", ColumnType.INTEGER));
+    }
 }

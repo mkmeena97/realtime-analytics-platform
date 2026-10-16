@@ -26,7 +26,7 @@ public class DataSource {
 
     public enum Status { PENDING, READY, FAILED }
 
-    public enum FileFormat { CSV, EXCEL, JSON }
+    public enum FileFormat { CSV, EXCEL, JSON, DOCX, MARKDOWN, TEXT }
 
     public enum RefreshStatus { CHANGED, UNCHANGED, FAILED }
 
