@@ -75,7 +75,8 @@ public class StarterService {
             }
         }
         return starters.findAllByIdOwnerId(ownerId).stream()
-                .map(s -> new StarterResponse(s.getDataSourceId(), s.getDashboardId()))
+                .map(s -> new StarterResponse(s.getDataSourceId(),
+                        s.getDashboardId() != null && dashboards.existsById(s.getDashboardId()) ? s.getDashboardId() : null))
                 .toList();
     }
 
