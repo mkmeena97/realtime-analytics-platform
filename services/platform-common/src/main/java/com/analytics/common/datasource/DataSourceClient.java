@@ -41,6 +41,22 @@ public class DataSourceClient {
                 serviceToken);
     }
 
+    /** The user's data sources, without their columns (use {@link #get} for those). */
+    public java.util.List<SourceInfo> list(String accessToken) {
+        try {
+            SourceInfo[] sources = client.get().uri("/datasources")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .body(SourceInfo[].class);
+            return sources == null ? java.util.List.of() : java.util.List.of(sources);
+        } catch (RestClientException e) {
+            log.warn("Data source service unreachable: {}", e.getMessage());
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "The data source service is not reachable right now. Please try again shortly.");
+        }
+    }
+
     private SourceInfo fetch(RestClient.RequestHeadersSpec<?> request, String accessToken) {
         try {
             SourceInfo info = request

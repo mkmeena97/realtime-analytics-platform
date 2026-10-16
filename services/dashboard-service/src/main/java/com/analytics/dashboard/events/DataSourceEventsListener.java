@@ -25,9 +25,11 @@ public class DataSourceEventsListener {
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final ChartService charts;
+    private final com.analytics.dashboard.starter.StarterService starters;
 
-    public DataSourceEventsListener(ChartService charts) {
+    public DataSourceEventsListener(ChartService charts, com.analytics.dashboard.starter.StarterService starters) {
         this.charts = charts;
+        this.starters = starters;
     }
 
     @KafkaListener(topics = TOPIC)
@@ -56,6 +58,7 @@ public class DataSourceEventsListener {
             return;
         }
         int removed = charts.deleteChartsOfSource(ownerId, dataSourceId);
+        starters.sourceDeleted(ownerId, dataSourceId);
         if (removed > 0) {
             log.info("Removed {} chart(s) of deleted data source {}", removed, dataSourceId);
         }
