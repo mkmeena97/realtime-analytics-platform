@@ -95,7 +95,7 @@ export default function DataTablePage() {
   return (
     <AppLayout maxWidth="xl">
       <Stack spacing={2}>
-        <Link component={RouterLink} to="/" underline="hover">← Data sources</Link>
+        <Link component={RouterLink} to="/sources" underline="hover">← Data sources</Link>
         <Stack direction="row" alignItems="flex-start" justifyContent="space-between" spacing={2}>
         <Box>
           <Typography variant="h5" component="h1">{result?.sourceName ?? 'Data'}</Typography>

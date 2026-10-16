@@ -18,8 +18,9 @@ export const SERIES_COLORS = {
 }
 
 const INK = {
-  light: { primary: '#0b0b0b', secondary: '#52514e', muted: '#8a8984', grid: '#e8e7e3', surface: '#ffffff' },
-  dark: { primary: '#ffffff', secondary: '#c3c2b7', muted: '#8f8e86', grid: '#3a3a37', surface: '#1e1e1e' },
+  // Matches the app's surfaces (theme/theme.js), so gaps between bars read as the card itself.
+  light: { primary: '#172231', secondary: '#4F5B6B', muted: '#7A8595', grid: '#E6EAF0', surface: '#ffffff' },
+  dark: { primary: '#E7ECF2', secondary: '#B4BECB', muted: '#8693A4', grid: '#263140', surface: '#151C24' },
 }
 
 /** Pie charts show at most this many slices; the rest become "Other". */

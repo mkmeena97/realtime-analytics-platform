@@ -1,20 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link as RouterLink, useParams, useSearchParams } from 'react-router-dom'
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Link, List, ListItemButton,
-  ListItemText, Paper, Stack, TextField, Tooltip, Typography,
+  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, Link, List, ListItemButton,
+  ListItemText, Paper, Stack, TextField, Typography,
 } from '@mui/material'
 import api from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { canEditData } from '../auth/roles.js'
 import AppLayout from '../layout/AppLayout.jsx'
-import ChartView from '../charts/ChartView.jsx'
 import { CHART_TYPES } from '../charts/chartOptions.js'
-import DashboardGrid, { itemHeight } from './DashboardGrid.jsx'
+import DashboardGrid from './DashboardGrid.jsx'
 import { addItem, removeItem } from './layout.js'
 import ShareDialog from './ShareDialog.jsx'
+import Widget from './Widget.jsx'
 
-const HEADER_HEIGHT = 44
 const typeLabel = (type) => CHART_TYPES.find((t) => t.value === type)?.label ?? type
 const newId = () => (globalThis.crypto?.randomUUID ? crypto.randomUUID() : `w-${Date.now()}-${Math.random()}`)
 
@@ -55,32 +54,7 @@ function AddChartDialog({ open, onClose, onAdd, onDashboard }) {
   )
 }
 
-export function Widget({ chart, item, handle, editing, onRemove, dataUrl = null }) {
-  const bodyHeight = itemHeight(item.h) - HEADER_HEIGHT - 16
-  return (
-    <Paper variant="outlined" sx={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      <Stack direction="row" alignItems="center" spacing={0.5} sx={{ height: HEADER_HEIGHT, px: 1.5, flexShrink: 0 }}>
-        {handle}
-        <Typography component="h2" variant="subtitle1" noWrap sx={{ flexGrow: 1, fontWeight: 500 }}>
-          {chart ? chart.name : 'Chart not available'}
-        </Typography>
-        {editing && (
-          <Tooltip title="Remove from dashboard">
-            <IconButton size="small" aria-label={`Remove ${chart?.name ?? 'chart'}`} onClick={onRemove}>
-              <span aria-hidden style={{ fontSize: 18, lineHeight: 1 }}>×</span>
-            </IconButton>
-          </Tooltip>
-        )}
-      </Stack>
-      <Box sx={{ flexGrow: 1, px: 1.5, pb: 1, overflow: 'hidden' }}>
-        {chart
-          ? <ChartView sourceId={chart.dataSourceId} type={chart.type} config={chart.config} height={Math.max(bodyHeight, 80)}
-            dataUrl={dataUrl} />
-          : <Typography color="text.secondary">This chart was deleted.</Typography>}
-      </Box>
-    </Paper>
-  )
-}
+export { Widget }
 
 /** One dashboard: view it, or arrange its charts (Analysts and Admins). */
 export default function DashboardPage() {
@@ -233,7 +207,7 @@ export default function DashboardPage() {
                 onChange={(next) => setDraft((d) => ({ ...d, items: next }))}
                 label={chartName}
                 renderItem={(item, handle) => (
-                  <Widget chart={charts[item.chartId]} item={item} handle={handle} editing={editing}
+                  <Widget chart={charts[item.chartId]} item={item} handle={handle} editing={editing} canEditChart={canEdit}
                     onRemove={() => setDraft((d) => ({ ...d, items: removeItem(d.items, item.id) }))} />
                 )}
               />

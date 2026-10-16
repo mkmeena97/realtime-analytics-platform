@@ -8,7 +8,7 @@ import { AuthProvider } from './auth/AuthContext.jsx'
 // ever observed by the code under test.
 let respond = () => new Promise(() => {})
 vi.mock('./api/client.js', () => ({
-  default: { get: (url) => respond(url) },
+  default: { get: (url) => respond(url), post: (url) => respond(url) },
   logout: vi.fn(),
 }))
 
@@ -23,17 +23,18 @@ const renderApp = () => render(
 describe('App', () => {
   const httpError = (status) => () => Promise.reject(Object.assign(new Error(`HTTP ${status}`), { response: { status } }))
 
-  it('shows the signed-in user and their data sources', async () => {
+  it('greets a new user and shows how to start', async () => {
     respond = (url) => {
       if (url === '/me') {
         return Promise.resolve({ data: { name: 'Ada Admin', email: 'ada@example.com', roles: ['ADMIN'] } })
       }
-      return Promise.resolve({ data: [{ id: '1', name: 'Sales 2026', type: 'FILE', status: 'READY' }] })
+      return Promise.resolve({ data: [] })
     }
     renderApp()
-    expect(await screen.findByText('Welcome, Ada Admin')).toBeInTheDocument()
-    expect(screen.getByText('ADMIN')).toBeInTheDocument()
-    expect(await screen.findByText('Sales 2026')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Welcome, Ada' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Upload a file' })).toBeInTheDocument()
+    expect(screen.getByText('Ada Admin')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Data sources' })).toHaveAttribute('href', '/sources')
   })
 
   it('shows an error when the service cannot be reached', async () => {

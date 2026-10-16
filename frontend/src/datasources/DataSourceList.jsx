@@ -2,33 +2,52 @@ import { useEffect, useState } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
 import {
   Alert, Box, Button, Chip, CircularProgress, Dialog, DialogActions, DialogContent, DialogContentText,
-  DialogTitle, IconButton, Link, List, ListItem, ListItemText, Menu, MenuItem, Stack, Table, TableBody, TableCell,
+  DialogTitle, IconButton, Link, Menu, MenuItem, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, Tooltip, Typography,
 } from '@mui/material'
 import api from '../api/client.js'
 import { formatBytes } from './UploadDialog.jsx'
 import { intervalLabel, timeAgo } from './refreshFormat.js'
 
+/** Hidden on screen, read by screen readers. */
+const visuallyHidden = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }
+
+const TYPE_LABELS = { CSV: 'CSV', EXCEL: 'Excel', JSON: 'JSON', DOCX: 'Word', MARKDOWN: 'Markdown', TEXT: 'Text' }
+
 function StatusChip({ source }) {
   if (source.status === 'PENDING') {
     return <Chip size="small" icon={<CircularProgress size={12} />} label={source.type === 'API' ? 'Connecting' : 'Processing'} />
   }
-  if (source.status === 'FAILED') return <Chip size="small" color="error" label="Failed" />
-  return <Chip size="small" color="success" label="Ready" />
+  if (source.status === 'FAILED') return <Chip size="small" color="error" variant="outlined" label="Failed" />
+  if (source.type === 'API' && source.lastRefreshStatus === 'FAILED') {
+    return <Chip size="small" color="warning" variant="outlined" label="Refresh failed" />
+  }
+  return <Chip size="small" color="success" variant="outlined" label="Ready" />
 }
 
-function summary(source) {
-  if (source.type === 'API') {
-    const parts = ['API', intervalLabel(source.refreshIntervalSeconds)]
-    if (source.status === 'READY') parts.push(`${Number(source.rowCount).toLocaleString()} rows`)
-    if (source.lastChangedAt) parts.push(`data changed ${timeAgo(source.lastChangedAt)}`)
-    if (source.lastRefreshAt) parts.push(`checked ${timeAgo(source.lastRefreshAt)}`)
-    return parts.join(' · ')
+/** The line under a source's name: what went wrong, how it refreshes, or what was kept. */
+function Detail({ source }) {
+  if (source.status === 'FAILED') {
+    return <Typography variant="body2" color="error">{source.errorMessage}</Typography>
   }
-  const parts = [source.format, formatBytes(source.sizeBytes)]
-  if (source.status === 'READY') parts.push(`${Number(source.rowCount).toLocaleString()} rows`)
-  if (source.originalAvailable) parts.push('original kept')
-  return parts.filter(Boolean).join(' · ')
+  if (source.type === 'API') {
+    return (
+      <>
+        <Typography variant="body2" color="text.secondary">
+          Refreshes {intervalLabel(source.refreshIntervalSeconds)}
+          {source.lastRefreshAt ? `, last checked ${timeAgo(source.lastRefreshAt)}` : ''}
+        </Typography>
+        {source.status === 'READY' && source.lastRefreshStatus === 'FAILED' && (
+          <Typography variant="body2" color="warning.main">
+            Last refresh failed: {source.lastRefreshError} Showing the last good data.
+          </Typography>
+        )}
+      </>
+    )
+  }
+  return source.originalAvailable
+    ? <Typography variant="body2" color="text.secondary">Original file kept</Typography>
+    : null
 }
 
 function ColumnsDialog({ source, onClose }) {
@@ -87,20 +106,6 @@ const CONFIRMATIONS = {
   },
 }
 
-function secondary(source) {
-  if (source.status === 'FAILED') return source.errorMessage
-  if (source.type === 'API' && source.status === 'READY' && source.lastRefreshStatus === 'FAILED') {
-    return (
-      <>
-        {summary(source)}
-        <Typography component="span" display="block" variant="body2" color="warning.main">
-          Last refresh failed: {source.lastRefreshError} Showing the last good data.
-        </Typography>
-      </>
-    )
-  }
-  return summary(source)
-}
 
 export default function DataSourceList({ sources, canEdit, onChanged, onEditApi = () => {} }) {
   const [menu, setMenu] = useState(null) // { anchor, source }
@@ -137,48 +142,68 @@ export default function DataSourceList({ sources, canEdit, onChanged, onEditApi 
   }
 
   if (sources.length === 0) {
-    return <Typography color="text.secondary">No data sources yet.</Typography>
+    return <Typography color="text.secondary">No data sources yet. Upload a file or connect an API to start.</Typography>
   }
 
   return (
     <Box>
       {error && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError('')}>{error}</Alert>}
-      <List dense disablePadding>
-        {sources.map((s) => (
-          <ListItem
-            key={s.id}
-            divider
-            secondaryAction={
-              <Stack direction="row" spacing={1} alignItems="center">
-                <StatusChip source={s} />
-                {s.status === 'READY' && (
-                  <Tooltip title="More actions">
-                    <IconButton edge="end" aria-label={`Actions for ${s.name}`}
-                      onClick={(e) => setMenu({ anchor: e.currentTarget, source: s })}>
-                      <span aria-hidden style={{ fontSize: 20, lineHeight: 1 }}>⋮</span>
-                    </IconButton>
-                  </Tooltip>
-                )}
-                {s.status === 'FAILED' && canEdit && s.type === 'API' && (
-                  <Button size="small" color="inherit" onClick={() => onEditApi(s)}>Edit</Button>
-                )}
-                {s.status === 'FAILED' && canEdit && (
-                  <Button size="small" color="inherit" onClick={() => setConfirm({ kind: 'delete', source: s })}>Remove</Button>
-                )}
-              </Stack>
-            }
-          >
-            <ListItemText
-              primary={s.status === 'READY'
-                ? <Link component={RouterLink} to={`/sources/${s.id}`} underline="hover">{s.name}</Link>
-                : s.name}
-              secondary={secondary(s)}
-              secondaryTypographyProps={{ color: s.status === 'FAILED' ? 'error' : 'text.secondary' }}
-              sx={{ pr: 22 }}
-            />
-          </ListItem>
-        ))}
-      </List>
+      <TableContainer>
+        <Table aria-label="Data sources">
+          <TableHead>
+            <TableRow>
+              <TableCell>Name</TableCell>
+              <TableCell sx={{ display: { xs: 'none', md: 'table-cell' } }}>Type</TableCell>
+              <TableCell align="right">Rows</TableCell>
+              <TableCell align="right" sx={{ display: { xs: 'none', md: 'table-cell' } }}>Size</TableCell>
+              <TableCell sx={{ display: { xs: 'none', sm: 'table-cell' } }}>Data changed</TableCell>
+              <TableCell>Status</TableCell>
+              <TableCell align="right"><Box component="span" sx={visuallyHidden}>Actions</Box></TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {sources.map((s) => (
+              <TableRow key={s.id} hover>
+                <TableCell sx={{ maxWidth: 420 }}>
+                  {s.status === 'READY'
+                    ? <Link component={RouterLink} to={`/sources/${s.id}`} underline="hover" sx={{ fontWeight: 600 }}>{s.name}</Link>
+                    : <Typography sx={{ fontWeight: 600 }}>{s.name}</Typography>}
+                  <Detail source={s} />
+                </TableCell>
+                <TableCell sx={{ display: { xs: 'none', md: 'table-cell' } }}>
+                  {s.type === 'API' ? 'API' : TYPE_LABELS[s.format] ?? s.format}
+                </TableCell>
+                <TableCell align="right" className="tabular">
+                  {s.status === 'READY' && s.rowCount != null ? Number(s.rowCount).toLocaleString() : '—'}
+                </TableCell>
+                <TableCell align="right" className="tabular" sx={{ display: { xs: 'none', md: 'table-cell' } }}>
+                  {s.sizeBytes ? formatBytes(s.sizeBytes) : '—'}
+                </TableCell>
+                <TableCell sx={{ display: { xs: 'none', sm: 'table-cell' }, whiteSpace: 'nowrap' }}>
+                  {timeAgo(s.lastChangedAt ?? s.updatedAt) || '—'}
+                </TableCell>
+                <TableCell><StatusChip source={s} /></TableCell>
+                <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
+                  {s.status === 'FAILED' && canEdit && s.type === 'API' && (
+                    <Button size="small" onClick={() => onEditApi(s)}>Edit</Button>
+                  )}
+                  {s.status === 'FAILED' && canEdit && (
+                    <Button size="small" color="inherit" onClick={() => setConfirm({ kind: 'delete', source: s })}>Remove</Button>
+                  )}
+                  {s.status === 'READY' && (
+                    <Tooltip title="More actions">
+                      <IconButton aria-label={`Actions for ${s.name}`}
+                        onClick={(e) => setMenu({ anchor: e.currentTarget, source: s })}>
+                        <span aria-hidden style={{ fontSize: 20, lineHeight: 1 }}>⋮</span>
+                      </IconButton>
+                    </Tooltip>
+                  )}
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </TableContainer>
 
       <Menu anchorEl={menu?.anchor} open={Boolean(menu)} onClose={() => setMenu(null)}>
         <MenuItem component={RouterLink} to={`/sources/${menu?.source.id}`} onClick={() => setMenu(null)}>Open table</MenuItem>

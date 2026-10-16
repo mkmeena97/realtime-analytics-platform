@@ -8,6 +8,7 @@ import api from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { canEditData } from '../auth/roles.js'
 import AppLayout from '../layout/AppLayout.jsx'
+import PageHeader from '../layout/PageHeader.jsx'
 import ChartView from './ChartView.jsx'
 import { CHART_TYPES } from './chartOptions.js'
 
@@ -48,10 +49,12 @@ export default function ChartsPage() {
   return (
     <AppLayout maxWidth="xl">
       <Stack spacing={3}>
-        <Stack direction="row" alignItems="center" justifyContent="space-between">
-          <Typography variant="h5" component="h1">Charts</Typography>
-          {canEdit && <Button variant="contained" component={RouterLink} to="/charts/new">New chart</Button>}
-        </Stack>
+        <PageHeader
+          flush
+          title="Charts"
+          description="Every chart you have saved, drawn from live data. Add them to dashboards, or change them here."
+          actions={canEdit && <Button variant="contained" component={RouterLink} to="/charts/new">New chart</Button>}
+        />
         {error && <Alert severity="error">{error}</Alert>}
         {charts === null && !error && <Typography color="text.secondary">Loading…</Typography>}
         {charts?.length === 0 && (
@@ -69,7 +72,7 @@ export default function ChartsPage() {
                   slotProps={{ title: { variant: 'h6', component: 'h2' } }}
                 />
                 <CardContent>
-                  <ChartView sourceId={chart.dataSourceId} type={chart.type} config={chart.config} height={280} />
+                  <ChartView sourceId={chart.dataSourceId} type={chart.type} config={chart.config} height={280} kpiLabel={false} />
                 </CardContent>
                 {canEdit && (
                   <CardActions>

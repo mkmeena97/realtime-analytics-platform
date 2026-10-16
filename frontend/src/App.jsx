@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import HomePage from './pages/HomePage.jsx'
+import DataSourcesPage from './pages/DataSourcesPage.jsx'
 import DataTablePage from './table/DataTablePage.jsx'
 import ChartsPage from './charts/ChartsPage.jsx'
 import ChartBuilderPage from './charts/ChartBuilderPage.jsx'
@@ -13,6 +14,7 @@ export default function App() {
     <Routes>
       <Route element={<ProtectedRoute />}>
         <Route path="/" element={<HomePage />} />
+        <Route path="/sources" element={<DataSourcesPage />} />
         <Route path="/sources/:id" element={<DataTablePage />} />
         <Route path="/charts" element={<ChartsPage />} />
         <Route path="/charts/new" element={<ChartBuilderPage />} />
