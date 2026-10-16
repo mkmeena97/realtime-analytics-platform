@@ -147,6 +147,7 @@ All paths go through the gateway and need a signed-in session.
 | GET, PUT, DELETE | `/api/dashboards/{id}` | Read a dashboard with its charts; save its layout (with `version`); delete it |
 | GET, POST | `/api/dashboards/{id}/shares` | Who a dashboard is shared with; share it with a user by email (owner) |
 | DELETE | `/api/dashboards/{id}/shares/{userId}` | Stop sharing with someone (owner) |
+| POST | `/api/dashboards/starters` | Create the overview dashboards still missing for your ready data sources, and list them |
 | GET | `/api/dashboards/shared` | Dashboards shared with you |
 | GET | `/api/dashboards/shared/{id}` | A dashboard shared with you (view only) |
 | POST | `/api/dashboards/shared/{id}/widgets/{widgetId}/data` | The data of one chart on a dashboard shared with you |
@@ -184,6 +185,18 @@ All paths go through the gateway and need a signed-in session.
 - For safety, API addresses on localhost or private networks are refused. To test against an API on
   your own computer, set `API_SOURCES_ALLOW_PRIVATE_NETWORKS=true` in `.env` (development only).
 - Limits: 20 MB per answer, 30 seconds per call, 100 connected APIs per user.
+
+### Home and overview dashboards
+
+- The home page is a dashboard. Pick any of your own or shared dashboards from its title; the last
+  one you viewed opens next time.
+- Every data source gets an **overview dashboard** as soon as it is ready, built from its columns:
+  headline numbers (rows, total and average of the main number), a monthly trend if there is a date,
+  and the biggest groups of a category (bar, plus a pie or a table). Id columns and text that is
+  usually unique per row (names, emails, notes) are left out.
+- The overview's charts and layout are ordinary ones: change, add, remove or share anything. A deleted
+  overview is not created again; deleting the data source removes its overview.
+- New users see a short guide to upload a file or connect an API.
 
 ### Charts
 
