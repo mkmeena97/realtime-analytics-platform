@@ -62,6 +62,17 @@ function Preview({ preview }) {
   )
 }
 
+/** A message for a failed request: the server's reason, or what kind of failure it was. */
+export function problemMessage(err, fallback) {
+  if (err.response?.data?.detail) return err.response.data.detail
+  if (err.code === 'ECONNABORTED') return 'The API took too long to answer. Try again, or check the address.'
+  const status = err.response?.status
+  if (!err.response || status === 502 || status === 503 || status === 504) {
+    return 'The data source service is not reachable. Check that it is running, then try again.'
+  }
+  return fallback
+}
+
 /** Connect a REST API as a data source, or edit an existing connection (sourceId set). */
 export default function ApiSourceDialog({ open, sourceId, onClose, onSaved }) {
   const editing = Boolean(sourceId)
@@ -118,11 +129,12 @@ export default function ApiSourceDialog({ open, sourceId, onClose, onSaved }) {
     setPreview(null)
     try {
       const query = editing ? `?sourceId=${sourceId}` : ''
-      const { data } = await api.post(`/datasources/api/test${query}`, payload())
+      // Testing waits for the API (up to 30 s on the server), so allow longer than the usual 15 s.
+      const { data } = await api.post(`/datasources/api/test${query}`, payload(), { timeout: 45000 })
       setPreview(data)
       setForm((f) => ({ ...f, recordsPath: data.recordsPath }))
     } catch (err) {
-      setError(err.response?.data?.detail ?? 'The API could not be reached. Please try again.')
+      setError(problemMessage(err, 'The API test did not finish. Please try again.'))
     } finally {
       setTesting(false)
     }
@@ -140,7 +152,7 @@ export default function ApiSourceDialog({ open, sourceId, onClose, onSaved }) {
       const fieldErrors = err.response?.data?.errors
       setError(fieldErrors?.length
         ? fieldErrors.map((e) => `${e.field}: ${e.message}`).join('; ')
-        : err.response?.data?.detail ?? 'The connection could not be saved. Please try again.')
+        : problemMessage(err, 'The connection could not be saved. Please try again.'))
     } finally {
       setSaving(false)
     }

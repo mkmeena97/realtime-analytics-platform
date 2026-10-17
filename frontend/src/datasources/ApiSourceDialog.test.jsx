@@ -26,6 +26,14 @@ const preview = {
 }
 
 describe('ApiSourceDialog', () => {
+  it('says what kind of failure happened when the server gives no reason', async () => {
+    const { problemMessage } = await import('./ApiSourceDialog.jsx')
+    expect(problemMessage({ code: 'ECONNABORTED' }, 'x')).toMatch(/took too long/)
+    expect(problemMessage({ response: { status: 503 } }, 'x')).toMatch(/not reachable/)
+    expect(problemMessage({ request: {} }, 'x')).toMatch(/not reachable/)
+    expect(problemMessage({ response: { status: 500 } }, 'fallback')).toBe('fallback')
+  })
+
   it('tests a connection, fills in the records path and shows a preview', async () => {
     postImpl = () => Promise.resolve({ data: preview })
     render(<ApiSourceDialog open sourceId={null} onClose={() => {}} onSaved={() => {}} />)
