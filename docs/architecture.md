@@ -27,7 +27,8 @@ Browser ──► Frontend (React, served by Vite in dev / Nginx in Docker)
 | datasource-service | 8066 | Ready | File uploads, Parquet conversion, column detection, kept originals, API sources with scheduled refresh and change detection |
 | analytics-service | 8067 | Started | Table queries (paging, sorting, search, filters) with DuckDB on Parquet; chart aggregations next |
 | dashboard-service | 8068 | Ready | Saved charts, dashboards, overview dashboards per data source, and sharing (own database); removes charts and overviews of deleted sources |
-| alert-service | 5050 (planned) | Phase 3 | Alert rules, metric history, notifications, scheduled reports |
+| alert-service | 5050 | Ready | Alert rules, checks when data changes, metric history, alert history, in-app and email notifications; scheduled reports next |
+| Mailpit | 1025 (SMTP), 8025 (inbox) | Local only | Catches every email sent locally |
 | realtime-service | 8069 | Ready | WebSocket at `/api/live`: tells each user's open pages when their data changed |
 | PostgreSQL | 5440 | Ready | One database and one login per service |
 | Redis | 6379 | Ready | Gateway sessions and rate limits now; data cache from Phase 2 |
@@ -38,6 +39,23 @@ Services are added in the phase that first needs them. Service ports 8065–8069
 8065, datasource 8066, analytics 8067, dashboard 8068, realtime 8069); the next services use 5050,
 5051, ... (the alert service gets 5050). Each service's health endpoint runs on a separate management
 port: the service port plus 1000 (9065 ... 9069, then 6050, 6051, ...).
+
+## How an alert fires
+
+1. A data source's data changes, and the data source service publishes `DataSourceReady` or
+   `DataSourceRefreshed` on Kafka.
+2. The alert service checks every enabled alert on that source. It asks the analytics service for the
+   number at `/internal/sources/{id}/aggregate` with its own service login (role `SERVICE`), on behalf
+   of the alert's owner.
+3. Each check stores one point (the history behind the trend chart). The alert row is locked while it
+   is checked, so two checks at once cannot both fire.
+4. If the condition holds and the alert was not already firing, or the cool-down has passed, a fired
+   alert is saved together with an `AlertTriggered` event in the outbox, in one transaction.
+5. The outbox relay publishes it on `alert.events`; the realtime service sends it to the owner's open
+   pages, which show a pop-up and raise the unread count.
+6. If email was chosen, a scheduled sender picks up pending emails (`SKIP LOCKED`, so several instances
+   can run) and retries failures after 1, 2, 4, 8 and 16 minutes before giving up.
+7. When a source is deleted, its alerts and their history are deleted too.
 
 ## How a table query flows
 

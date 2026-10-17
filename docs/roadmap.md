@@ -50,9 +50,9 @@ Users are told when a metric crosses a limit, can receive dashboards on a schedu
 
 | Work item | Weeks | Scope |
 |---|---|---|
-| Aggregated history and trend charts | 13 | One stored point per metric per interval, with automatic clean-up after the retention period. |
-| Alert rules and evaluation | 13-14 | Above, below, equal, and percentage-change conditions, with a cool-down period. |
-| Notifications and alert history | 14-15 | In-app notifications over WebSocket, email, and a record of every triggered alert. |
+| Aggregated history and trend charts | 13 | One stored point per metric per interval, with automatic clean-up after the retention period. **Done.** |
+| Alert rules and evaluation | 13-14 | Above, below, equal, and percentage-change conditions, with a cool-down period. **Done.** |
+| Notifications and alert history | 14-15 | In-app notifications over WebSocket, email, and a record of every triggered alert. **Done.** |
 | Scheduled reports | 15-16 | A dashboard emailed at a set time. |
 | Export | 16 | CSV, Excel, and PDF export of tables and dashboards. |
 | Drill-down analytics | 17-18 | Click a bar, slice, or point to see the next level of detail, such as from region to city, with a path back up. |

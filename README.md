@@ -27,6 +27,7 @@ services/
   analytics-service/      Query engine (DuckDB): tables and chart aggregations
   dashboard-service/      Saved charts and dashboards
   realtime-service/       Live updates to open pages (WebSocket)
+  alert-service/          Alert rules, checks when data changes, alert history and email
   Dockerfile              One image recipe for every service
 frontend/                 React app
 infra/
@@ -79,6 +80,7 @@ After the one-time setup below (prerequisites and `.env`), three scripts in the 
    mvn install -DskipTests                      # once, builds platform-common
    mvn -pl api-gateway spring-boot:run
    mvn -pl datasource-service spring-boot:run
+   mvn -pl alert-service spring-boot:run        # likewise analytics-, dashboard- and realtime-service
    ```
 
 4. **Start the frontend:**
@@ -106,6 +108,7 @@ Then open <http://localhost:3000>.
 |---|---|
 | App (dev) | <http://localhost:5173> |
 | Keycloak admin console | <http://localhost:8180/admin> (`KEYCLOAK_ADMIN_USERNAME` / `KEYCLOAK_ADMIN_PASSWORD`) |
+| Email inbox (Mailpit, catches every email locally) | <http://localhost:8025> |
 | Grafana (traces, metrics, logs) | <http://localhost:3001> (`GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD`) |
 
 ### Starting over
@@ -234,6 +237,33 @@ All paths go through the gateway and need a signed-in session.
   charts, or the raw rows, and they cannot change anything. Removing someone takes effect at once.
 - Their pages load chart data through the dashboard service, which checks the share on every request
   and then asks for the data on your behalf with its own service login (see docs/architecture.md).
+
+### Alerts
+
+**Alerts** in the sidebar (Analysts and Admins) lists your alerts, their current value and status, and
+what fired recently. An alert watches one number (a count, total, average, minimum or maximum, with
+optional filters) in one data source and fires when it goes above, below or equals a limit, or rises
+or falls by a percentage since the previous check. It is checked as soon as its data changes (an
+upload, or an API refresh with new data), and once when it is saved. "Alert me about this" in the menu
+of a number chart on a dashboard creates one with that chart's number already filled in.
+
+When an alert fires you get a pop-up in any open page, a red count next to **Alerts**, and, if you
+chose so, an email. While the condition stays true it fires again only after the cool-down you chose
+(one hour by default). Clicking an alert shows its value at every check over the last 30 days with
+the limit drawn across. Values are kept for 90 days and fired alerts for a year.
+
+Locally, emails go to Mailpit: open <http://localhost:8025> to read them. To send real email, set
+`SMTP_HOST`, `SMTP_PORT` and the SMTP login settings in `.env` (see `.env.example`).
+
+| Method | Path | Description |
+|---|---|---|
+| GET, POST | `/api/alerts/rules` | List or create alerts |
+| GET, PUT, DELETE | `/api/alerts/rules/{id}` | One alert (PUT needs the `version` you edited) |
+| POST | `/api/alerts/rules/{id}/check` | Check now |
+| GET | `/api/alerts/rules/{id}/history?days=30` | Value at each check |
+| GET | `/api/alerts/events?ruleId=&limit=` | Fired alerts, newest first |
+| GET | `/api/alerts/events/unread-count` | `{ "count": n }` |
+| POST | `/api/alerts/events/read` | Mark all as read |
 
 ### Light and dark theme
 
