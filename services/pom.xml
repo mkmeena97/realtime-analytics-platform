@@ -25,6 +25,7 @@
         <module>analytics-service</module>
         <module>dashboard-service</module>
         <module>realtime-service</module>
+        <module>alert-service</module>
     </modules>
 
     <properties>

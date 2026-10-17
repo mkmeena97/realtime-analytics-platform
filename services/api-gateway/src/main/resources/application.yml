@@ -86,6 +86,19 @@ spring:
                     redis-rate-limiter.burstCapacity: 40
                     redis-rate-limiter.requestedTokens: 1
                     key-resolver: "#{@userKeyResolver}"
+            - id: alert-service
+              uri: ${ALERT_SERVICE_URL:http://localhost:5050}
+              predicates:
+                - Path=/api/alerts, /api/alerts/**
+              filters:
+                - StripPrefix=1
+                - TokenRelay=
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 20
+                    redis-rate-limiter.burstCapacity: 40
+                    redis-rate-limiter.requestedTokens: 1
+                    key-resolver: "#{@userKeyResolver}"
             # Live updates (WebSocket). Only the opening handshake passes the rate limiter.
             - id: realtime-service
               uri: ${REALTIME_SERVICE_URL:http://localhost:8069}

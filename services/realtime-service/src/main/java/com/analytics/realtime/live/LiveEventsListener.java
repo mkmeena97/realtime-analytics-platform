@@ -21,6 +21,7 @@ import java.util.UUID;
 public class LiveEventsListener {
 
     public static final String TOPIC = "datasource.events";
+    public static final String ALERT_TOPIC = "alert.events";
 
     /** Events the browser cares about. */
     static final Set<String> FORWARDED = Set.of("DataSourceReady", "DataSourceRefreshed", "DataSourceDeleted",
@@ -81,5 +82,29 @@ public class LiveEventsListener {
                 }
             }
         }
+    }
+
+    /** An alert fired: show it to its owner at once (the alert service also emails it). */
+    @KafkaListener(topics = ALERT_TOPIC)
+    public void onAlert(String payload) {
+        JsonNode event;
+        try {
+            event = JSON.readTree(payload);
+        } catch (JacksonException e) {
+            log.warn("Ignoring an unreadable alert event");
+            return;
+        }
+        String ownerId = event.path("ownerId").asString("");
+        if (!"AlertTriggered".equals(event.path("type").asString("")) || ownerId.isEmpty()) {
+            return;
+        }
+        ObjectNode message = JSON.createObjectNode()
+                .put("type", "AlertTriggered")
+                .put("alertId", event.path("alertId").asString(""))
+                .put("ruleId", event.path("ruleId").asString(""))
+                .put("ruleName", event.path("ruleName").asString(""))
+                .put("message", event.path("message").asString(""))
+                .put("occurredAt", event.path("occurredAt").asString(""));
+        sessions.sendToUser(ownerId, message.toString());
     }
 }

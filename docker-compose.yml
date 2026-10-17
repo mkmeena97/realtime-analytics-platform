@@ -41,6 +41,7 @@ services:
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?Set KEYCLOAK_DB_PASSWORD in .env}
       DATASOURCE_DB_PASSWORD: ${DATASOURCE_DB_PASSWORD:?Set DATASOURCE_DB_PASSWORD in .env}
       DASHBOARD_DB_PASSWORD: ${DASHBOARD_DB_PASSWORD:?Set DASHBOARD_DB_PASSWORD in .env}
+      ALERTS_DB_PASSWORD: ${ALERTS_DB_PASSWORD:?Set ALERTS_DB_PASSWORD in .env}
     volumes:
       - ./infra/postgres:/setup:ro
     depends_on:
@@ -130,6 +131,15 @@ services:
       timeout: 5s
       retries: 30
 
+  # Catches every email sent locally (alerts, reports) and shows it at http://localhost:8025.
+  # Development only; production uses a real SMTP server (SMTP_* settings in .env).
+  mailpit:
+    image: axllent/mailpit:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:1025:1025"   # SMTP
+      - "127.0.0.1:8025:8025"   # web inbox
+
   # Applies realm settings added after the first start (see infra/keycloak/setup-realm.sh).
   keycloak-setup:
     image: quay.io/keycloak/keycloak:26.4
@@ -179,6 +189,7 @@ services:
       ANALYTICS_SERVICE_URL: http://analytics-service:8067
       DASHBOARD_SERVICE_URL: http://dashboard-service:8068
       REALTIME_SERVICE_URL: http://realtime-service:8069
+      ALERT_SERVICE_URL: http://alert-service:5050
       OTLP_ENDPOINT: http://observability:4318
     depends_on:
       redis:
@@ -271,6 +282,32 @@ services:
       DASHBOARD_SERVICE_URL: http://dashboard-service:8068
       OTLP_ENDPOINT: http://observability:4318
     depends_on:
+      kafka:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+
+  alert-service:
+    profiles: ["app"]
+    build:
+      context: ./services
+      args:
+        MODULE: alert-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      DATASOURCE_SERVICE_URL: http://datasource-service:8066
+      ANALYTICS_SERVICE_URL: http://analytics-service:8067
+      KEYCLOAK_INTERNAL_URL: http://keycloak:8180
+      SMTP_HOST: ${SMTP_HOST_IN_DOCKER:-mailpit}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:3000}
+      OTLP_ENDPOINT: http://observability:4318
+    depends_on:
+      db-setup:
+        condition: service_completed_successfully
       kafka:
         condition: service_healthy
       keycloak:

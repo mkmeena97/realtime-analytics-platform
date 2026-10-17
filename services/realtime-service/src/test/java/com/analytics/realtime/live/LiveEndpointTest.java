@@ -148,6 +148,25 @@ class LiveEndpointTest {
     }
 
     @Test
+    void firedAlertsReachOnlyTheirOwner() throws Exception {
+        Tab alice = new Tab();
+        Tab bob = new Tab();
+        WebSocketSession a = connect(alice, "alice-token", ORIGIN);
+        WebSocketSession b = connect(bob, "bob-token", ORIGIN);
+        alice.next();
+        bob.next();
+
+        listener.onAlert("""
+                {"type": "AlertTriggered", "ownerId": "alice", "alertId": "a1", "ruleId": "r1",
+                 "ruleName": "Revenue watch", "message": "Revenue watch: Total revenue is 150, above your limit of 100."}""");
+
+        assertThat(alice.next()).contains("\"type\":\"AlertTriggered\"").contains("above your limit of 100");
+        assertThat(bob.messages.poll(300, TimeUnit.MILLISECONDS)).isNull();
+        a.close();
+        b.close();
+    }
+
+    @Test
     void internalAndUnknownEventsAreNotForwarded() throws Exception {
         Tab alice = new Tab();
         WebSocketSession a = connect(alice, "alice-token", ORIGIN);

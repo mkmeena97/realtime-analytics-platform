@@ -64,6 +64,7 @@ call :port_free 8066 "Data Source Service" || goto :fail
 call :port_free 8067 "Analytics Service" || goto :fail
 call :port_free 8068 "Dashboard Service" || goto :fail
 call :port_free 8069 "Realtime Service" || goto :fail
+call :port_free 5050 "Alert Service" || goto :fail
 call :port_free 5173 "Frontend" || goto :fail
 echo   OK
 
@@ -121,6 +122,7 @@ start "analytics-datasource" cmd /k "title analytics-datasource && cd /d "%ROOT%
 start "analytics-query" cmd /k "title analytics-query && cd /d "%ROOT%services" && mvn -pl analytics-service spring-boot:run"
 start "analytics-dashboard" cmd /k "title analytics-dashboard && cd /d "%ROOT%services" && mvn -pl dashboard-service spring-boot:run"
 start "analytics-realtime" cmd /k "title analytics-realtime && cd /d "%ROOT%services" && mvn -pl realtime-service spring-boot:run"
+start "analytics-alerts" cmd /k "title analytics-alerts && cd /d "%ROOT%services" && mvn -pl alert-service spring-boot:run"
 start "analytics-frontend" cmd /k "title analytics-frontend && cd /d "%ROOT%frontend" && npm.cmd run dev"
 
 echo [6/6] Waiting for everything to respond...
@@ -129,6 +131,7 @@ call :wait_http "http://localhost:9066/actuator/health" "Data Source Service" ||
 call :wait_http "http://localhost:9067/actuator/health" "Analytics Service" || goto :fail
 call :wait_http "http://localhost:9068/actuator/health" "Dashboard Service" || goto :fail
 call :wait_http "http://localhost:9069/actuator/health" "Realtime Service" || goto :fail
+call :wait_http "http://localhost:6050/actuator/health" "Alert Service" || goto :fail
 call :wait_http "http://localhost:5173" "Frontend" || goto :fail
 
 echo.
@@ -136,6 +139,7 @@ echo === Everything is running ===
 echo   App:             http://localhost:5173
 echo   Keycloak admin:  http://localhost:8180/admin
 echo   Grafana:         http://localhost:3001
+echo   Email inbox:     http://localhost:8025
 echo.
 echo   Stop everything with dev-stop.bat
 echo.

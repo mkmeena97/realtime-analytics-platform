@@ -13,6 +13,7 @@ COPY datasource-service/pom.xml datasource-service/
 COPY analytics-service/pom.xml analytics-service/
 COPY dashboard-service/pom.xml dashboard-service/
 COPY realtime-service/pom.xml realtime-service/
+COPY alert-service/pom.xml alert-service/
 RUN mvn -B -q -pl ${MODULE} -am dependency:go-offline -DexcludeReactor=true || true
 COPY . .
 RUN mvn -B -q -pl ${MODULE} -am package -DskipTests \
