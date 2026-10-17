@@ -8,6 +8,7 @@ import api from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { canEditData } from '../auth/roles.js'
 import AppLayout from '../layout/AppLayout.jsx'
+import PageHeader from '../layout/PageHeader.jsx'
 import { timeAgo } from '../datasources/refreshFormat.js'
 
 function NewDashboardDialog({ open, onClose, onCreated }) {
@@ -89,10 +90,12 @@ export default function DashboardsPage() {
   return (
     <AppLayout>
       <Stack spacing={3}>
-        <Stack direction="row" alignItems="center" justifyContent="space-between">
-          <Typography variant="h5" component="h1">Dashboards</Typography>
-          {canEdit && <Button variant="contained" onClick={() => setCreating(true)}>New dashboard</Button>}
-        </Stack>
+        <PageHeader
+          flush
+          title="Dashboards"
+          description="Pages of charts. Every data source gets an overview here automatically; make your own for anything else."
+          actions={canEdit && <Button variant="contained" onClick={() => setCreating(true)}>New dashboard</Button>}
+        />
         {error && <Alert severity="error">{error}</Alert>}
         {dashboards === null && !error && <Typography color="text.secondary">Loading…</Typography>}
         {dashboards?.length === 0 && (canEdit || shared?.length === 0) && (

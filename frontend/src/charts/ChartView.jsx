@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
-  Alert, Box, CircularProgress, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography, useTheme,
+  Alert, Box, CircularProgress, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography,
 } from '@mui/material'
 import api from '../api/client.js'
 import EChart from './EChart.jsx'
 import { buildOption, formatGroupLabel, makeFormatter } from './chartOptions.js'
 import { useSourceVersion } from '../live/LiveContext.jsx'
+import { useResolvedMode } from '../theme/useResolvedMode.js'
 
 /** The request the analytics service expects for a chart's settings. */
 export function aggregateBody(config) {
@@ -20,14 +21,15 @@ export function aggregateBody(config) {
   }
 }
 
-function Kpi({ result, display }) {
+function Kpi({ result, display, showLabel }) {
   const value = result.rows[0]?.[0]
   return (
-    <Box sx={{ py: 4, textAlign: 'center' }}>
-      <Typography variant="h3" component="p" sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums' }}>
+    <Box sx={{ py: showLabel ? 3 : 0.5 }}>
+      <Typography component="p" className="tabular"
+        sx={{ fontSize: 'clamp(2rem, 3.4vw, 2.875rem)', fontWeight: 400, lineHeight: 1.1, letterSpacing: '-0.02em' }}>
         {makeFormatter(display)(value)}
       </Typography>
-      <Typography color="text.secondary">{result.measures[0]?.label}</Typography>
+      {showLabel && <Typography color="text.secondary" sx={{ mt: 0.75 }}>{result.measures[0]?.label}</Typography>}
     </Box>
   )
 }
@@ -73,8 +75,8 @@ function ResultTable({ result, display, height }) {
  * Draws a chart from live data: asks the analytics service, then renders a KPI card or an ECharts chart.
  * {@code dataUrl} loads the data from elsewhere instead (a shared dashboard's widget endpoint).
  */
-export default function ChartView({ sourceId, type, config, height = 320, dataUrl = null }) {
-  const theme = useTheme()
+export default function ChartView({ sourceId, type, config, height = 320, dataUrl = null, kpiLabel = true }) {
+  const mode = useResolvedMode()
   const [result, setResult] = useState(null)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -98,8 +100,8 @@ export default function ChartView({ sourceId, type, config, height = 320, dataUr
 
   const option = useMemo(
     () => (result && type !== 'KPI' && type !== 'TABLE'
-      ? buildOption(type, result, theme.palette.mode, config.display) : null),
-    [result, type, theme.palette.mode, config.display],
+      ? buildOption(type, result, mode, config.display) : null),
+    [result, type, mode, config.display],
   )
 
   if (error) return <Alert severity="warning">{error}</Alert>
@@ -119,7 +121,7 @@ export default function ChartView({ sourceId, type, config, height = 320, dataUr
   }
   return (
     <Box sx={{ position: 'relative', opacity: loading ? 0.6 : 1, transition: 'opacity 150ms' }}>
-      {type === 'KPI' && <Kpi result={result} display={config.display} />}
+      {type === 'KPI' && <Kpi result={result} display={config.display} showLabel={kpiLabel} />}
       {type === 'TABLE' && <ResultTable result={result} display={config.display} height={height} />}
       {type !== 'KPI' && type !== 'TABLE' && <EChart option={option} height={height} ariaLabel={`${result.measures.map((m) => m.label).join(', ')} chart`} />}
       {result.truncated && (

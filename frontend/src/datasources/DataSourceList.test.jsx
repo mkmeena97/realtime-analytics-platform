@@ -32,7 +32,9 @@ describe('DataSourceList', () => {
   it('shows the refresh schedule of an API and a failed refresh', () => {
     render(<DataSourceList sources={[apiReady]} canEdit onChanged={() => {}} />)
 
-    expect(screen.getByText(/API · every 5 minutes · 42 rows · data changed just now · checked just now/)).toBeInTheDocument()
+    expect(screen.getByText(/Refreshes every 5 minutes, last checked just now/)).toBeInTheDocument()
+    expect(screen.getByText('42')).toBeInTheDocument()
+    expect(screen.getByText('Refresh failed')).toBeInTheDocument()
     expect(screen.getByText(/Last refresh failed: The API had an error \(HTTP 503\)/)).toBeInTheDocument()
   })
 
@@ -54,7 +56,9 @@ describe('DataSourceList', () => {
   it('shows status, size, rows and failure reasons', () => {
     render(<DataSourceList sources={[ready, failed, pending]} canEdit onChanged={() => {}} />)
 
-    expect(screen.getByText('CSV · 2.0 KB · 1,500 rows · original kept')).toBeInTheDocument()
+    expect(screen.getByText('1,500')).toBeInTheDocument()
+    expect(screen.getByText('2.0 KB')).toBeInTheDocument()
+    expect(screen.getByText('Original file kept')).toBeInTheDocument()
     expect(screen.getByText('Ready')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Sales 2026' })).toHaveAttribute('href', '/sources/a1')
     expect(screen.queryByRole('link', { name: 'Broken' })).not.toBeInTheDocument()

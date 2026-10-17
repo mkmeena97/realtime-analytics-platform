@@ -3,12 +3,13 @@ import { Link as RouterLink, useNavigate, useParams, useSearchParams } from 'rea
 import {
   Accordion, AccordionDetails, AccordionSummary, Alert, Box, Button, Chip, Dialog, DialogActions, DialogContent,
   DialogContentText, DialogTitle, FormControlLabel, Grid, IconButton, Link, MenuItem, Paper, Stack, Switch, TextField,
-  ToggleButton, ToggleButtonGroup, Tooltip, Typography, useTheme,
+  ToggleButton, ToggleButtonGroup, Tooltip, Typography,
 } from '@mui/material'
 import api from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { canEditData } from '../auth/roles.js'
 import AppLayout from '../layout/AppLayout.jsx'
+import { useResolvedMode } from '../theme/useResolvedMode.js'
 import FilterDialog from '../table/FilterDialog.jsx'
 import { describeFilter } from '../table/tableFormat.js'
 import ChartView from './ChartView.jsx'
@@ -185,7 +186,7 @@ export default function ChartBuilderPage() {
     }
   }
 
-  const theme = useTheme()
+  const mode = useResolvedMode()
   const display = config?.display ?? {}
   const setDisplay = (changes) => update({ display: { ...display, ...changes } })
   const split = Boolean(config?.breakdown)
@@ -193,7 +194,7 @@ export default function ChartBuilderPage() {
   const multipleMeasures = maxMeasures > 1
   const seriesCount = split ? 2 : config?.measures.length ?? 1
   const cartesian = ['BAR', 'LINE', 'AREA'].includes(type)
-  const palette = SERIES_COLORS[theme.palette.mode === 'dark' ? 'dark' : 'light']
+  const palette = SERIES_COLORS[mode]
 
   return (
     <AppLayout maxWidth="xl">

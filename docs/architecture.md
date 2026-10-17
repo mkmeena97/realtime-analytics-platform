@@ -26,7 +26,7 @@ Browser ──► Frontend (React, served by Vite in dev / Nginx in Docker)
 | api-gateway | 8065 | Ready | Login flow, session cookie, CSRF, token relay, routing, rate limiting, `/api/me` |
 | datasource-service | 8066 | Ready | File uploads, Parquet conversion, column detection, kept originals, API sources with scheduled refresh and change detection |
 | analytics-service | 8067 | Started | Table queries (paging, sorting, search, filters) with DuckDB on Parquet; chart aggregations next |
-| dashboard-service | 8068 | Ready | Saved charts and dashboards (own database); removes charts of deleted sources; sharing next |
+| dashboard-service | 8068 | Ready | Saved charts, dashboards, overview dashboards per data source, and sharing (own database); removes charts and overviews of deleted sources |
 | alert-service | 5050 (planned) | Phase 3 | Alert rules, metric history, notifications, scheduled reports |
 | realtime-service | 8069 | Ready | WebSocket at `/api/live`: tells each user's open pages when their data changed |
 | PostgreSQL | 5440 | Ready | One database and one login per service |
