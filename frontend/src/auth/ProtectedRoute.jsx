@@ -2,6 +2,7 @@ import { Outlet } from 'react-router-dom'
 import { Alert, Box, CircularProgress } from '@mui/material'
 import { useAuth } from './AuthContext.jsx'
 import { LiveProvider } from '../live/LiveContext.jsx'
+import { AlertsProvider } from '../alerts/AlertsContext.jsx'
 
 export default function ProtectedRoute() {
   const { user, error } = useAuth()
@@ -20,5 +21,5 @@ export default function ProtectedRoute() {
       </Box>
     )
   }
-  return <LiveProvider><Outlet /></LiveProvider>
+  return <LiveProvider><AlertsProvider><Outlet /></AlertsProvider></LiveProvider>
 }

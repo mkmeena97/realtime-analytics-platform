@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link as RouterLink, useLocation } from 'react-router-dom'
 import {
-  Avatar, Box, Button, Divider, Drawer, IconButton, List, ListItemButton, ListItemText, Stack, Tooltip, Typography,
+  Avatar, Badge, Box, Button, Divider, Drawer, IconButton, List, ListItemButton, ListItemText, Stack, Tooltip, Typography,
 } from '@mui/material'
 import { logout } from '../api/client.js'
 import { useAuth } from '../auth/AuthContext.jsx'
-import { displayRoles } from '../auth/roles.js'
+import { canEditData, displayRoles } from '../auth/roles.js'
+import { useAlerts } from '../alerts/AlertsContext.jsx'
 import { useLiveStatus } from '../live/LiveContext.jsx'
 import ThemeSwitch from '../theme/ThemeSwitch.jsx'
 
@@ -16,6 +17,7 @@ const NAV = [
   { to: '/sources', label: 'Data sources', match: (p) => p.startsWith('/sources') },
   { to: '/charts', label: 'Charts', match: (p) => p.startsWith('/charts') },
   { to: '/dashboards', label: 'Dashboards', match: (p) => p.startsWith('/dashboards') || p.startsWith('/shared') },
+  { to: '/alerts', label: 'Alerts', match: (p) => p.startsWith('/alerts'), editorsOnly: true },
 ]
 
 const LIVE = {
@@ -47,6 +49,8 @@ function initials(name = '') {
 function Sidebar({ onNavigate }) {
   const { user } = useAuth()
   const { pathname } = useLocation()
+  const { unread } = useAlerts()
+  const editor = canEditData(user.roles ?? [])
   return (
     <Stack sx={{ height: '100%', px: 1.5, py: 2 }}>
       <Box component={RouterLink} to="/" onClick={onNavigate}
@@ -58,8 +62,9 @@ function Sidebar({ onNavigate }) {
       </Box>
 
       <List component="nav" aria-label="Main" dense disablePadding sx={{ flexGrow: 1 }}>
-        {NAV.map((item) => {
+        {NAV.filter((item) => editor || !item.editorsOnly).map((item) => {
           const active = item.match(pathname)
+          const badge = item.to === '/alerts' && unread > 0
           return (
             <ListItemButton key={item.to} component={RouterLink} to={item.to} onClick={onNavigate}
               aria-current={active ? 'page' : undefined}
@@ -70,6 +75,10 @@ function Sidebar({ onNavigate }) {
                 '&:hover': { bgcolor: active ? 'accentSoft' : 'action.hover' },
               }}>
               <ListItemText primary={item.label} slotProps={{ primary: { fontWeight: active ? 600 : 500, fontSize: '0.9375rem' } }} />
+              {badge && (
+                <Badge color="error" badgeContent={unread} max={99} aria-label={`${unread} unread`}
+                  sx={{ mr: 1.5, '& .MuiBadge-badge': { position: 'static', transform: 'none' } }} />
+              )}
             </ListItemButton>
           )
         })}

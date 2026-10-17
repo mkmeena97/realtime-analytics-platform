@@ -37,6 +37,9 @@ export default function Widget({ chart, item, handle, editing, onRemove, dataUrl
             <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
               <MenuItem component={RouterLink} to={`/charts/${chart.id}`}>Edit chart</MenuItem>
               <MenuItem component={RouterLink} to={`/sources/${chart.dataSourceId}`}>Open the data</MenuItem>
+              {chart.type === 'KPI' && (
+                <MenuItem component={RouterLink} to={`/alerts?new=1&chart=${chart.id}`}>Alert me about this</MenuItem>
+              )}
             </Menu>
           </>
         )}
