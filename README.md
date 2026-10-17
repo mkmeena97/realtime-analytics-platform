@@ -190,10 +190,14 @@ All paths go through the gateway and need a signed-in session.
 
 - The home page is a dashboard. Pick any of your own or shared dashboards from its title; the last
   one you viewed opens next time.
-- Every data source gets an **overview dashboard** as soon as it is ready, built from its columns:
-  headline numbers (rows, total and average of the main number), a monthly trend if there is a date,
-  and the biggest groups of a category (bar, plus a pie or a table). Id columns and text that is
-  usually unique per row (names, emails, notes) are left out.
+- Every data source gets one **overview dashboard** as soon as it is ready, built from its columns
+  (up to 16 charts, each named for what it shows):
+  - headline numbers: number of rows, total and average of the main number, totals of other numbers;
+  - with a date: the main number by month, the same split by the main category (stacked), rows by
+    month and the other numbers by month;
+  - for each category (up to four): its biggest groups (bar) and its share of rows (pie);
+  - with two numbers: how they relate per group (scatter); and a top-10 table.
+  Id columns and text that is usually unique per row (names, emails, notes) are left out.
 - The overview's charts and layout are ordinary ones: change, add, remove or share anything. A deleted
   overview is not created again; deleting the data source removes its overview.
 - New users see a short guide to upload a file or connect an API.
