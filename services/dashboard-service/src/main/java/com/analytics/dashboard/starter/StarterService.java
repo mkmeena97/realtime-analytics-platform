@@ -11,7 +11,6 @@ import com.analytics.dashboard.chart.ChartRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.json.JsonMapper;
@@ -68,8 +67,6 @@ public class StarterService {
             }
             try {
                 create(ownerId, dataSources.get(summary.id(), accessToken));
-            } catch (DataIntegrityViolationException e) {
-                // Created at the same moment by another request (another tab): nothing to do.
             } catch (NotFoundException e) {
                 // Deleted meanwhile.
             }
@@ -82,11 +79,13 @@ public class StarterService {
 
     private void create(String ownerId, SourceInfo source) {
         List<StarterCharts.Planned> plan = StarterCharts.plan(source);
-        tx.executeWithoutResult(status -> {
+        Boolean created = tx.execute(status -> {
+            if (starters.claim(ownerId, source.id()) == 0) {
+                return false; // another request is creating (or created) it
+            }
             if (charts.countByOwnerId(ownerId) + plan.size() > maxCharts || dashboards.countByOwnerId(ownerId) >= maxDashboards) {
                 log.info("Skipping the overview for data source {}: chart or dashboard limit reached", source.id());
-                starters.saveAndFlush(new StarterDashboard(ownerId, source.id(), null));
-                return;
+                return false;
             }
             List<Widget> widgets = new ArrayList<>();
             for (StarterCharts.Planned p : plan) {
@@ -94,11 +93,14 @@ public class StarterService {
                 widgets.add(new Widget(UUID.randomUUID(), chart.getId(), p.x(), p.y(), p.w(), p.h()));
             }
             String name = trim(source.name() + " overview");
-            Dashboard dashboard = dashboards.save(new Dashboard(ownerId, name,
+            Dashboard dashboard = dashboards.saveAndFlush(new Dashboard(ownerId, name,
                     "Created automatically from " + trim(source.name()) + ". Change or remove anything you like.", widgets));
-            starters.saveAndFlush(new StarterDashboard(ownerId, source.id(), dashboard.getId()));
+            starters.attach(ownerId, source.id(), dashboard.getId());
+            return true;
         });
-        log.info("Created an overview dashboard for data source {}", source.id());
+        if (Boolean.TRUE.equals(created)) {
+            log.info("Created an overview dashboard for data source {} with {} charts", source.id(), plan.size());
+        }
     }
 
     /** When a data source is deleted, its overview goes too (its charts are already gone). */

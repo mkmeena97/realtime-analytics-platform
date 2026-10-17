@@ -95,13 +95,35 @@ class StarterControllerTest {
 
         mvc.perform(get("/dashboards/{id}", dashboardId).with(alice()))
                 .andExpect(jsonPath("$.name").value("Sales 2026 overview"))
-                .andExpect(jsonPath("$.widgets", hasSize(6)))
-                .andExpect(jsonPath("$.charts", hasSize(6)));
+                .andExpect(jsonPath("$.widgets", hasSize(9)))
+                .andExpect(jsonPath("$.charts", hasSize(9)));
 
         // Asking again creates nothing new.
         mvc.perform(post("/dashboards/starters").with(alice())).andExpect(jsonPath("$", hasSize(1)));
         assertThat(dashboards.count()).isEqualTo(1);
-        assertThat(charts.count()).isEqualTo(6);
+        assertThat(charts.count()).isEqualTo(9);
+    }
+
+    @Test
+    void requestsAtTheSameMomentCreateOnlyOneOverview() throws Exception {
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(4);
+        try {
+            List<java.util.concurrent.Future<?>> calls = new java.util.ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                calls.add(pool.submit(() -> {
+                    mvc.perform(post("/dashboards/starters").with(alice())).andExpect(status().isOk());
+                    return null;
+                }));
+            }
+            for (java.util.concurrent.Future<?> call : calls) {
+                call.get(30, java.util.concurrent.TimeUnit.SECONDS);
+            }
+        } finally {
+            pool.shutdownNow();
+        }
+        assertThat(dashboards.count()).isEqualTo(1);
+        assertThat(charts.count()).isEqualTo(9);
+        assertThat(starters.count()).isEqualTo(1);
     }
 
     @Test

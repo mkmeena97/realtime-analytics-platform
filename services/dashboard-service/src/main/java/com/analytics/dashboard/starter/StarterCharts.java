@@ -42,60 +42,143 @@ public final class StarterCharts {
     private StarterCharts() {
     }
 
+    /** Most charts an overview gets; enough to cover the data without becoming a wall of charts. */
+    static final int MAX_CHARTS = 16;
+    private static final int MAX_NUMBERS = 3;
+    private static final int MAX_CATEGORIES = 4;
+
     public static List<Planned> plan(SourceInfo source) {
         List<SourceInfo.Column> columns = source.columns() == null ? List.of() : source.columns();
-        Optional<SourceInfo.Column> number = pick(columns, StarterCharts::isNumber, GOOD_NUMBER);
+        List<SourceInfo.Column> numbers = ranked(columns, StarterCharts::isNumber, GOOD_NUMBER).stream().limit(MAX_NUMBERS).toList();
         Optional<SourceInfo.Column> date = pick(columns, c -> c.type() == ColumnType.DATE || c.type() == ColumnType.TIMESTAMP, GOOD_DATE);
         List<SourceInfo.Column> categories = columns.stream()
                 .filter(c -> (c.type() == ColumnType.TEXT || c.type() == ColumnType.BOOLEAN) && !isIdLike(c.name()))
-                .sorted((a, b) -> Integer.compare(categoryRank(a), categoryRank(b)))
                 .filter(c -> categoryRank(c) < 2)
+                .sorted((a, b) -> Integer.compare(categoryRank(a), categoryRank(b)))
+                .limit(MAX_CATEGORIES)
                 .toList();
 
         Measure rows = new Measure(null, Aggregation.COUNT);
-        Measure main = number.map(n -> new Measure(n.name(), Aggregation.SUM)).orElse(rows);
-        String mainLabel = number.map(n -> "Total " + n.name()).orElse("Number of rows");
+        Optional<SourceInfo.Column> main = numbers.stream().findFirst();
+        Measure mainMeasure = main.map(n -> sum(n)).orElse(rows);
+        String mainLabel = main.map(n -> "Total " + n.name()).orElse("Number of rows");
 
-        List<Planned> planned = new ArrayList<>();
-        // Headline numbers across the top.
+        Layout layout = new Layout();
+
+        // 1. Headline numbers.
         List<Planned> kpis = new ArrayList<>();
         kpis.add(kpi("Number of rows", rows));
-        number.ifPresent(n -> {
-            kpis.add(kpi("Total " + n.name(), new Measure(n.name(), Aggregation.SUM)));
-            kpis.add(kpi("Average " + n.name(), new Measure(n.name(), Aggregation.AVG)));
-        });
-        int width = 12 / kpis.size();
-        for (int i = 0; i < kpis.size(); i++) {
-            Planned k = kpis.get(i);
-            planned.add(new Planned(k.name(), k.type(), k.config(), i * width, 0, width, 3));
-        }
-        int y = 3;
+        main.ifPresent(n -> kpis.add(kpi("Total " + n.name(), sum(n))));
+        main.ifPresent(n -> kpis.add(kpi("Average " + n.name(), new Measure(n.name(), Aggregation.AVG))));
+        numbers.stream().skip(1).forEach(n -> kpis.add(kpi("Total " + n.name(), sum(n))));
+        layout.row(kpis.stream().limit(4).toList(), 3);
 
+        // 2. Over time.
         if (date.isPresent()) {
-            SourceInfo.Column d = date.get();
-            planned.add(new Planned(mainLabel + " by month", Chart.Type.AREA,
-                    config(new Dimension(d.name(), ChartConfig.Granularity.MONTH), main, GroupSort.LABEL_ASC, 200), 0, y, 12, 4));
-            y += 4;
+            Dimension month = new Dimension(date.get().name(), ChartConfig.Granularity.MONTH);
+            layout.full(new Planned(mainLabel + " by month", Chart.Type.AREA,
+                    config(month, mainMeasure, GroupSort.LABEL_ASC, 200, null, null), 0, 0, 12, 4), 4);
+            List<Planned> trends = new ArrayList<>();
+            if (main.isPresent()) {
+                trends.add(chart("Number of rows by month", Chart.Type.BAR, config(month, rows, GroupSort.LABEL_ASC, 200, null, null)));
+            }
+            numbers.stream().skip(1).forEach(n -> trends.add(chart("Total " + n.name() + " by month", Chart.Type.LINE,
+                    config(month, sum(n), GroupSort.LABEL_ASC, 200, null, null))));
+            if (!categories.isEmpty()) {
+                SourceInfo.Column split = categories.get(0);
+                Display stacked = new Display(null, null, null, false, null, null, true, false, null, null);
+                layout.full(new Planned(mainLabel + " by month and " + split.name(), Chart.Type.AREA,
+                        new ChartConfig(month, List.of(mainMeasure), List.of(), GroupSort.LABEL_ASC, 200,
+                                new ChartConfig.Breakdown(split.name()), 5, stacked), 0, 0, 12, 5), 5);
+            }
+            layout.pairs(trends, 4);
         }
 
+        // 3. The biggest groups of each category, and how rows are shared between them.
+        List<Planned> groups = new ArrayList<>();
+        Display horizontal = new Display(null, null, null, false, null, null, false, true, null, null);
+        for (SourceInfo.Column c : categories) {
+            Dimension by = new Dimension(c.name(), null);
+            groups.add(chart(mainLabel + " by " + c.name(), Chart.Type.BAR,
+                    new ChartConfig(by, List.of(mainMeasure), List.of(), GroupSort.VALUE_DESC, 10, null, null, horizontal)));
+            groups.add(chart("Share of rows by " + c.name(), Chart.Type.PIE, config(by, rows, GroupSort.VALUE_DESC, 50, null, null)));
+        }
+        layout.pairs(groups, 5);
+
+        // 4. How two numbers relate, and the top groups in detail.
+        List<Planned> detail = new ArrayList<>();
+        if (numbers.size() >= 2 && !categories.isEmpty()) {
+            SourceInfo.Column a = numbers.get(0);
+            SourceInfo.Column b = numbers.get(1);
+            SourceInfo.Column c = categories.get(0);
+            detail.add(chart("Total " + a.name() + " and total " + b.name() + " per " + c.name(), Chart.Type.SCATTER,
+                    new ChartConfig(new Dimension(c.name(), null), List.of(sum(a), sum(b)), List.of(), GroupSort.VALUE_DESC, 200,
+                            null, null, null)));
+        }
         if (!categories.isEmpty()) {
-            SourceInfo.Column first = categories.get(0);
-            Display horizontal = new Display(null, null, null, false, null, null, false, true, null, null);
-            planned.add(new Planned(mainLabel + " by " + first.name(), Chart.Type.BAR,
-                    new ChartConfig(new Dimension(first.name(), null), List.of(main), List.of(), GroupSort.VALUE_DESC, 10,
-                            null, null, horizontal), 0, y, 6, 5));
-            if (categories.size() > 1) {
-                SourceInfo.Column second = categories.get(1);
-                planned.add(new Planned("Rows by " + second.name(), Chart.Type.PIE,
-                        config(new Dimension(second.name(), null), rows, GroupSort.VALUE_DESC, 50), 6, y, 6, 5));
-            } else {
-                List<Measure> measures = number.isPresent() ? List.of(main, rows) : List.of(rows);
-                planned.add(new Planned("Top " + first.name(), Chart.Type.TABLE,
-                        new ChartConfig(new Dimension(first.name(), null), measures, List.of(), GroupSort.VALUE_DESC, 10,
-                                null, null, null), 6, y, 6, 5));
+            SourceInfo.Column c = categories.get(0);
+            List<Measure> measures = new ArrayList<>();
+            measures.add(mainMeasure);
+            main.ifPresent(n -> measures.add(new Measure(n.name(), Aggregation.AVG)));
+            if (main.isPresent()) {
+                measures.add(rows);
+            }
+            detail.add(chart("Top 10 " + c.name() + " by " + (main.isPresent() ? "total " + main.get().name() : "rows"),
+                    Chart.Type.TABLE, new ChartConfig(new Dimension(c.name(), null), measures, List.of(), GroupSort.VALUE_DESC, 10,
+                            null, null, null)));
+        }
+        layout.pairs(detail, 5);
+
+        return layout.planned.stream().limit(MAX_CHARTS).map(StarterCharts::shortName).toList();
+    }
+
+    /** Places charts on the 12-column grid from top to bottom: full-width rows and pairs of half-width charts. */
+    private static final class Layout {
+        final List<Planned> planned = new ArrayList<>();
+        int y;
+
+        void row(List<Planned> charts, int h) {
+            if (charts.isEmpty()) {
+                return;
+            }
+            int width = 12 / charts.size();
+            for (int i = 0; i < charts.size(); i++) {
+                Planned c = charts.get(i);
+                planned.add(new Planned(c.name(), c.type(), c.config(), i * width, y, width, h));
+            }
+            y += h;
+        }
+
+        void full(Planned chart, int h) {
+            planned.add(new Planned(chart.name(), chart.type(), chart.config(), 0, y, 12, h));
+            y += h;
+        }
+
+        void pairs(List<Planned> charts, int h) {
+            for (int i = 0; i < charts.size(); i += 2) {
+                if (i + 1 < charts.size()) {
+                    row(List.of(charts.get(i), charts.get(i + 1)), h);
+                } else {
+                    full(charts.get(i), h);
+                }
             }
         }
-        return planned.stream().map(StarterCharts::shortName).toList();
+    }
+
+    private static Planned chart(String name, Chart.Type type, ChartConfig config) {
+        return new Planned(name, type, config, 0, 0, 12, 4);
+    }
+
+    private static Measure sum(SourceInfo.Column column) {
+        return new Measure(column.name(), Aggregation.SUM);
+    }
+
+    private static List<SourceInfo.Column> ranked(List<SourceInfo.Column> columns,
+                                                  java.util.function.Predicate<SourceInfo.Column> kind, Pattern preferred) {
+        List<SourceInfo.Column> matching = columns.stream().filter(kind).toList();
+        List<SourceInfo.Column> result = new ArrayList<>(matching.stream().filter(c -> preferred.matcher(c.name()).matches()).toList());
+        matching.stream().filter(c -> !result.contains(c)).forEach(result::add);
+        return result;
     }
 
     private static Planned kpi(String name, Measure measure) {
@@ -103,8 +186,9 @@ public final class StarterCharts {
                 0, 0, 4, 3);
     }
 
-    private static ChartConfig config(Dimension dimension, Measure measure, GroupSort sort, int limit) {
-        return new ChartConfig(dimension, List.of(measure), List.of(), sort, limit, null, null, null);
+    private static ChartConfig config(Dimension dimension, Measure measure, GroupSort sort, int limit,
+                                      ChartConfig.Breakdown breakdown, Display display) {
+        return new ChartConfig(dimension, List.of(measure), List.of(), sort, limit, breakdown, null, display);
     }
 
     private static boolean isNumber(SourceInfo.Column c) {
