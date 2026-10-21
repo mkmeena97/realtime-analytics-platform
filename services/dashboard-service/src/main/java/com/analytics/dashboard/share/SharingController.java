@@ -6,6 +6,7 @@ import com.analytics.dashboard.share.ShareDtos.ShareRequest;
 import com.analytics.dashboard.share.ShareDtos.ShareResponse;
 import com.analytics.dashboard.share.ShareDtos.SharedDashboardSummary;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -66,9 +67,15 @@ public class SharingController {
         return service.sharedDashboard(CurrentUser.from(jwt).id(), id);
     }
 
+    /** The groups clicked so far, one per drill-down level, outermost first. */
+    public record DrillPath(@Size(max = Drill.MAX_DEPTH) List<JsonNode> path) {
+    }
+
+    /** A chart's data; with a drill path, the detail of the clicked groups (following the chart's own path only). */
     @PostMapping("/dashboards/shared/{id}/widgets/{widgetId}/data")
-    public JsonNode widgetData(@PathVariable UUID id, @PathVariable UUID widgetId, @AuthenticationPrincipal Jwt jwt) {
-        return service.widgetData(CurrentUser.from(jwt).id(), id, widgetId);
+    public JsonNode widgetData(@PathVariable UUID id, @PathVariable UUID widgetId,
+                               @Valid @RequestBody(required = false) DrillPath drill, @AuthenticationPrincipal Jwt jwt) {
+        return service.widgetData(CurrentUser.from(jwt).id(), id, widgetId, drill == null ? List.of() : drill.path());
     }
 
     /** For the realtime service (SERVICE role): who may see a source's data through a shared dashboard. */

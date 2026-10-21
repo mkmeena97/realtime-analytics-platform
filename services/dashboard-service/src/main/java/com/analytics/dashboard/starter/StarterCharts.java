@@ -99,9 +99,12 @@ public final class StarterCharts {
         Display horizontal = new Display(null, null, null, false, null, null, false, true, null, null);
         for (SourceInfo.Column c : categories) {
             Dimension by = new Dimension(c.name(), null);
+            // Clicking a bar or slice shows it by the other categories, e.g. region, then city.
+            List<Dimension> drill = categories.stream().filter(o -> o != c).limit(2).map(o -> new Dimension(o.name(), null)).toList();
             groups.add(chart(mainLabel + " by " + c.name(), Chart.Type.BAR,
-                    new ChartConfig(by, List.of(mainMeasure), List.of(), GroupSort.VALUE_DESC, 10, null, null, horizontal)));
-            groups.add(chart("Share of rows by " + c.name(), Chart.Type.PIE, config(by, rows, GroupSort.VALUE_DESC, 50, null, null)));
+                    new ChartConfig(by, List.of(mainMeasure), List.of(), GroupSort.VALUE_DESC, 10, null, null, horizontal, drill)));
+            groups.add(chart("Share of rows by " + c.name(), Chart.Type.PIE,
+                    new ChartConfig(by, List.of(rows), List.of(), GroupSort.VALUE_DESC, 50, null, null, null, drill)));
         }
         layout.pairs(groups, 5);
 

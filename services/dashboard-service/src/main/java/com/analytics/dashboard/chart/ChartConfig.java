@@ -14,6 +14,10 @@ import java.util.List;
 /**
  * What a chart shows. It mirrors the analytics service's aggregate request, so the frontend can send
  * it there as is. Column names are checked by the analytics service when the chart is drawn.
+ *
+ * <p>{@code drill} is the drill-down path: clicking a group shows it broken down by the next column
+ * (e.g. region, then city, then store). Without one, a chart over time drills into finer periods
+ * (year, quarter, month, day).
  */
 public record ChartConfig(
         @Valid Dimension dimension,
@@ -23,9 +27,17 @@ public record ChartConfig(
         @Min(1) @Max(500) Integer limit,
         @Valid Breakdown breakdown,
         @Min(1) @Max(7) Integer breakdownLimit,
-        @Valid Display display) {
+        @Valid Display display,
+        @Size(max = 3) List<@Valid Dimension> drill) {
+
+    /** Without a drill-down path. */
+    public ChartConfig(Dimension dimension, List<Measure> measures, List<Filter> filters, GroupSort sort, Integer limit,
+                       Breakdown breakdown, Integer breakdownLimit, Display display) {
+        this(dimension, measures, filters, sort, limit, breakdown, breakdownLimit, display, null);
+    }
 
     public ChartConfig {
+        drill = drill == null ? List.of() : List.copyOf(drill);
         filters = filters == null ? List.of() : List.copyOf(filters);
         sort = sort == null ? GroupSort.VALUE_DESC : sort;
         limit = limit == null ? 50 : limit;

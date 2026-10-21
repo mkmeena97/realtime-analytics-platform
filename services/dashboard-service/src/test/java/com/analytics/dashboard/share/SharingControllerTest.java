@@ -26,6 +26,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -212,5 +213,28 @@ class SharingControllerTest {
                 .andExpect(jsonPath("$.dashboard.name").value("Sales"));
         mvc.perform(get("/internal/dashboards/{id}/viewable", dashboardId).param("user", "alice").with(user("svc", "SERVICE")))
                 .andExpect(jsonPath("$.shared").value(false));
+    }
+
+    @Test
+    void aRecipientCanDrillDownOnlyAlongTheChartsPath() throws Exception {
+        Chart regions = charts.save(new Chart("alice", SALES, "Revenue by region", Chart.Type.BAR,
+                "{\"dimension\": {\"column\": \"region\"}, \"measures\": [{\"column\": \"revenue\", \"aggregation\": \"SUM\"}],"
+                        + " \"drill\": [{\"column\": \"city\"}]}"));
+        UUID barId = UUID.randomUUID();
+        Dashboard board = dashboards.save(new Dashboard("alice", "Regions", null, List.of(new Widget(barId, regions.getId(), 0, 0, 6, 4))));
+        mvc.perform(post("/dashboards/{id}/shares", board.getId()).with(user("alice", "ANALYST"))
+                .contentType(MediaType.APPLICATION_JSON).content("{\"email\": \"bob@example.com\"}")).andExpect(status().isOk());
+
+        mvc.perform(post("/dashboards/shared/{id}/widgets/{w}/data", board.getId(), barId).with(user("bob", "VIEWER"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"path\": [\"North\"]}"))
+                .andExpect(status().isOk());
+        org.mockito.ArgumentCaptor<tools.jackson.databind.JsonNode> sent = org.mockito.ArgumentCaptor.forClass(tools.jackson.databind.JsonNode.class);
+        verify(analytics, org.mockito.Mockito.atLeastOnce()).aggregate(eq(SALES), eq("alice"), sent.capture());
+        assertThat(sent.getValue().path("dimension").path("column").asString()).isEqualTo("city");
+        assertThat(sent.getValue().path("filters").get(0).path("value").asString()).isEqualTo("North");
+
+        mvc.perform(post("/dashboards/shared/{id}/widgets/{w}/data", board.getId(), barId).with(user("bob", "VIEWER"))
+                        .contentType(MediaType.APPLICATION_JSON).content("{\"path\": [\"North\", \"Pune\"]}"))
+                .andExpect(status().isBadRequest());
     }
 }

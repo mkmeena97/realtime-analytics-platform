@@ -112,9 +112,10 @@ public class SharingService {
     }
 
     /** The data of one chart on a shared dashboard, loaded on the owner's behalf. */
-    public JsonNode widgetData(String recipientId, UUID dashboardId, UUID widgetId) {
+    public JsonNode widgetData(String recipientId, UUID dashboardId, UUID widgetId, List<JsonNode> drillPath) {
         Chart chart = chartOfWidget(recipientId, dashboardId, widgetId);
-        return analytics.aggregate(chart.getDataSourceId(), chart.getOwnerId(), JSON.readTree(chart.getConfig()));
+        JsonNode request = Drill.apply(JSON.readTree(chart.getConfig()), drillPath);
+        return analytics.aggregate(chart.getDataSourceId(), chart.getOwnerId(), request);
     }
 
     /** Works outside a transaction too: the dashboard is loaded together with its widgets. */
