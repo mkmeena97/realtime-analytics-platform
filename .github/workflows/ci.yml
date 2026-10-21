@@ -16,8 +16,6 @@ jobs:
   services:
     name: Services (Java 25)
     runs-on: ubuntu-latest
-    permissions:
-      contents: write
     defaults:
       run:
         working-directory: services
@@ -33,16 +31,6 @@ jobs:
         run: |
           set -o pipefail
           mvn -B verify 2>&1 | tee build.log
-      - name: Publish the sample report for review
-        if: always() && github.event_name == 'push'
-        env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          dir=alert-service/target/report-preview
-          [ -d "$dir" ] || exit 0
-          cd "$dir" && git init -q && git add . \
-            && git -c user.name=mkmeena97 -c user.email=mahendrakumar27697@gmail.com commit -qm "Report preview" \
-            && git push -qf "https://x-access-token:${TOKEN}@github.com/${{ github.repository }}" HEAD:refs/heads/report-preview
       - name: Keep the sample report email
         if: always()
         uses: actions/upload-artifact@v4
