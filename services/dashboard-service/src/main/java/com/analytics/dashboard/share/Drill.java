@@ -64,7 +64,10 @@ public final class Drill {
         if (path.size() >= levels.size() || path.size() > MAX_DEPTH) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This chart cannot be drilled down that far.");
         }
-        ObjectNode request = config.deepCopy();
+        if (!config.isObject()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "This chart cannot be drilled down.");
+        }
+        ObjectNode request = (ObjectNode) config.deepCopy();
         ArrayNode filters = JSON.createArrayNode();
         config.path("filters").forEach(filters::add);
         for (int i = 0; i < path.size(); i++) {
