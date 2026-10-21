@@ -1,6 +1,7 @@
 package com.analytics.dashboard.board;
 
 import com.analytics.dashboard.board.DashboardDtos.DashboardResponse;
+import com.analytics.dashboard.share.SharingService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -19,13 +20,21 @@ import java.util.UUID;
 public class InternalDashboardController {
 
     private final DashboardService service;
+    private final SharingService sharing;
 
-    public InternalDashboardController(DashboardService service) {
+    public InternalDashboardController(DashboardService service, SharingService sharing) {
         this.service = service;
+        this.sharing = sharing;
     }
 
     @GetMapping("/internal/dashboards/{id}")
     public DashboardResponse dashboard(@PathVariable UUID id, @RequestParam("owner") String ownerId) {
         return service.get(ownerId, id);
+    }
+
+    /** A dashboard the user owns or that was shared with them, with whose data it shows; otherwise 404. */
+    @GetMapping("/internal/dashboards/{id}/viewable")
+    public SharingService.Viewable viewable(@PathVariable UUID id, @RequestParam("user") String userId) {
+        return sharing.viewable(userId, id);
     }
 }

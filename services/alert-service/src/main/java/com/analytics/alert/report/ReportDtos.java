@@ -27,6 +27,7 @@ public final class ReportDtos {
      * @param dayOfMonth 1 to 28, for MONTHLY
      * @param timeZone   an IANA time zone such as Asia/Kolkata
      * @param note       a line shown at the top of the email
+     * @param attachPdf  also attach the dashboard as a PDF
      * @param version    for updates: the version that was edited (a stale one is refused)
      */
     public record ReportRequest(@NotNull UUID dashboardId, @NotNull Frequency frequency,
@@ -34,12 +35,12 @@ public final class ReportDtos {
                                 @Min(1) @Max(7) Integer dayOfWeek, @Min(1) @Max(28) Integer dayOfMonth,
                                 @NotBlank @Size(max = 64) String timeZone,
                                 @NotEmpty @Size(max = MAX_RECIPIENTS) List<@NotBlank @Email @Size(max = 320) String> recipients,
-                                @Size(max = 500) String note, Boolean enabled, Long version) {
+                                @Size(max = 500) String note, Boolean attachPdf, Boolean enabled, Long version) {
     }
 
     public record ReportResponse(UUID id, UUID dashboardId, String dashboardName, Frequency frequency, String time,
                                  Integer dayOfWeek, Integer dayOfMonth, String timeZone, String scheduleText,
-                                 List<String> recipients, String note, boolean enabled, Instant nextRunAt,
+                                 List<String> recipients, String note, boolean attachPdf, boolean enabled, Instant nextRunAt,
                                  Instant lastRunAt, ReportSchedule.Status lastStatus, String lastError,
                                  Instant createdAt, Instant updatedAt, long version) {
     }

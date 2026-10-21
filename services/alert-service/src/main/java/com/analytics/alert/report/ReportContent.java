@@ -50,11 +50,25 @@ public class ReportContent {
         }
     }
 
+    /** One chart of a dashboard with its data, or why the data could not be loaded. */
+    public record Loaded(String title, String type, JsonNode config, JsonNode result, ReportDataException.Kind problem,
+                         String reason) {
+
+        public boolean ok() {
+            return result != null;
+        }
+    }
+
     /**
      * @throws ReportDataException when the dashboard itself cannot be loaded (NOT_FOUND when deleted)
      */
     public Report build(String ownerId, UUID dashboardId) {
         JsonNode dashboard = data.dashboard(ownerId, dashboardId);
+        return report(dashboard.path("name").asString("Dashboard"), load(ownerId, dashboard));
+    }
+
+    /** Every chart of a dashboard, top to bottom and left to right as on screen, with its data. */
+    public List<Loaded> load(String ownerId, JsonNode dashboard) {
         Map<String, JsonNode> charts = new HashMap<>();
         for (JsonNode chart : dashboard.path("charts")) {
             charts.put(chart.path("id").asString(), chart);
@@ -63,35 +77,57 @@ public class ReportContent {
         dashboard.path("widgets").forEach(widgets::add);
         widgets.sort(Comparator.comparingInt((JsonNode w) -> w.path("y").asInt()).thenComparingInt(w -> w.path("x").asInt()));
 
-        List<Block> blocks = new ArrayList<>();
-        int unavailable = 0;
-        int index = 0;
+        List<Loaded> loaded = new ArrayList<>();
         for (JsonNode widget : widgets) {
             JsonNode chart = charts.get(widget.path("chartId").asString());
             if (chart == null) {
                 continue; // the chart was deleted; the dashboard shows an empty card
             }
             String title = chart.path("name").asString("Chart");
+            String type = chart.path("type").asString("BAR");
+            JsonNode config = chart.path("config");
             try {
-                blocks.add(block(ownerId, chart, title, index++));
+                JsonNode result = data.chartData(ownerId, UUID.fromString(chart.path("dataSourceId").asString()), config);
+                loaded.add(new Loaded(title, type, config, result, null, null));
             } catch (ReportDataException e) {
-                if (e.kind() == ReportDataException.Kind.UNAVAILABLE) {
-                    unavailable++;
-                }
-                blocks.add(new Missing(title, e.getMessage()));
+                loaded.add(new Loaded(title, type, config, null, e.kind(), e.getMessage()));
             } catch (RuntimeException e) {
-                log.warn("Could not draw chart {} for a report", chart.path("id").asString(), e);
-                blocks.add(new Missing(title, "This chart could not be drawn."));
+                log.warn("Could not load chart {} for a report", chart.path("id").asString(), e);
+                loaded.add(new Loaded(title, type, config, null, ReportDataException.Kind.UNAVAILABLE,
+                        "This chart could not be loaded."));
             }
         }
-        return new Report(dashboard.path("name").asString("Dashboard"), blocks, unavailable);
+        return loaded;
     }
 
-    private Block block(String ownerId, JsonNode chart, String title, int index) {
-        String type = chart.path("type").asString("BAR");
-        JsonNode config = chart.path("config");
-        JsonNode result = data.chartData(ownerId, UUID.fromString(chart.path("dataSourceId").asString()), config);
-        JsonNode display = config.path("display");
+    /** The charts turned into what an email or PDF shows. */
+    public Report report(String dashboardName, List<Loaded> charts) {
+        List<Block> blocks = new ArrayList<>();
+        int unavailable = 0;
+        int index = 0;
+        for (Loaded chart : charts) {
+            if (!chart.ok()) {
+                if (chart.problem() == ReportDataException.Kind.UNAVAILABLE) {
+                    unavailable++;
+                }
+                blocks.add(new Missing(chart.title(), chart.reason()));
+                continue;
+            }
+            try {
+                blocks.add(block(chart, index++));
+            } catch (RuntimeException e) {
+                log.warn("Could not draw chart \"{}\" for a report", chart.title(), e);
+                blocks.add(new Missing(chart.title(), "This chart could not be drawn."));
+            }
+        }
+        return new Report(dashboardName, blocks, unavailable);
+    }
+
+    private static Block block(Loaded chart, int index) {
+        String type = chart.type();
+        String title = chart.title();
+        JsonNode result = chart.result();
+        JsonNode display = chart.config().path("display");
         if (type.equals("KPI")) {
             JsonNode cell = result.path("rows").path(0).path(0);
             return new Kpi(title, ReportFormat.number(cell.isNumber() ? cell.asDouble() : null, display, false));
@@ -100,9 +136,9 @@ public class ReportContent {
             return table(title, result, display);
         }
         if (!ChartImages.isImage(type)) {
-            return new Missing(title, "This kind of chart cannot be shown in an email yet.");
+            return new Missing(title, "This kind of chart cannot be shown here yet.");
         }
-        byte[] png = ChartImages.png(type, config, result);
+        byte[] png = ChartImages.png(type, chart.config(), result);
         if (png == null) {
             return new Missing(title, "No data to show.");
         }

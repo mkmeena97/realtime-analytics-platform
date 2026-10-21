@@ -199,4 +199,18 @@ class SharingControllerTest {
         mvc.perform(get("/internal/dashboards/{id}", dashboardId).param("owner", "alice").with(user("alice", "ADMIN")))
                 .andExpect(status().isForbidden());
     }
+
+    @Test
+    void theAlertServiceCanLoadADashboardForSomeoneItWasSharedWith() throws Exception {
+        mvc.perform(get("/internal/dashboards/{id}/viewable", dashboardId).param("user", "bob").with(user("svc", "SERVICE")))
+                .andExpect(status().isNotFound());
+        share("bob@example.com");
+        mvc.perform(get("/internal/dashboards/{id}/viewable", dashboardId).param("user", "bob").with(user("svc", "SERVICE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ownerId").value("alice"))
+                .andExpect(jsonPath("$.shared").value(true))
+                .andExpect(jsonPath("$.dashboard.name").value("Sales"));
+        mvc.perform(get("/internal/dashboards/{id}/viewable", dashboardId).param("user", "alice").with(user("svc", "SERVICE")))
+                .andExpect(jsonPath("$.shared").value(false));
+    }
 }

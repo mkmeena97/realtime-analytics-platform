@@ -66,6 +66,9 @@ public class ReportSchedule {
     @Column(nullable = false)
     private boolean enabled;
 
+    @Column(name = "attach_pdf", nullable = false)
+    private boolean attachPdf;
+
     @Column(name = "next_run_at")
     private Instant nextRunAt;
 
@@ -108,7 +111,7 @@ public class ReportSchedule {
 
     /** Sets what is sent, to whom and when; the next send time is worked out again. */
     public void define(String ownerName, UUID dashboardId, String dashboardName, Schedule schedule,
-                       String recipientsJson, String note, boolean enabled, Instant now) {
+                       String recipientsJson, String note, boolean attachPdf, boolean enabled, Instant now) {
         this.ownerName = ownerName;
         this.dashboardId = dashboardId;
         this.dashboardName = dashboardName;
@@ -119,6 +122,7 @@ public class ReportSchedule {
         this.timeZone = schedule.zone().getId();
         this.recipients = recipientsJson;
         this.note = note == null || note.isBlank() ? null : note.strip();
+        this.attachPdf = attachPdf;
         this.enabled = enabled;
         this.attempts = 0;
         this.nextRunAt = enabled ? schedule.nextAfter(now) : null;
@@ -192,6 +196,7 @@ public class ReportSchedule {
     public String getRecipients() { return recipients; }
     public String getNote() { return note; }
     public boolean isEnabled() { return enabled; }
+    public boolean isAttachPdf() { return attachPdf; }
     public Instant getNextRunAt() { return nextRunAt; }
     public Instant getLeaseUntil() { return leaseUntil; }
     public int getAttempts() { return attempts; }

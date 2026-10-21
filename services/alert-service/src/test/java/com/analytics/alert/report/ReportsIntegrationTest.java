@@ -67,6 +67,15 @@ class ReportsIntegrationTest {
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final UUID BOARD = UUID.fromString("dddddddd-0000-0000-0000-000000000001");
     private static final UUID SALES = UUID.fromString("cccccccc-0000-0000-0000-000000000001");
+    private static final String BOARD_JSON = """
+                {"id": "%s", "name": "Sales overview",
+                 "widgets": [{"chartId": "c2", "x": 0, "y": 3, "w": 12, "h": 4}, {"chartId": "c1", "x": 0, "y": 0, "w": 4, "h": 3}],
+                 "charts": [
+                   {"id": "c1", "name": "Total revenue", "type": "KPI", "dataSourceId": "%s",
+                    "config": {"measures": [{"column": "revenue", "aggregation": "SUM"}], "display": {"numberFormat": "CURRENCY", "currency": "USD"}}},
+                   {"id": "c2", "name": "Revenue by region", "type": "BAR", "dataSourceId": "%s",
+                    "config": {"dimension": {"column": "region"}, "measures": [{"column": "revenue", "aggregation": "SUM"}]}}
+                 ]}""".formatted(BOARD, SALES, SALES);
 
     @Autowired
     WebApplicationContext context;
@@ -92,15 +101,11 @@ class ReportsIntegrationTest {
         runs.deleteAll();
         reports.deleteAll();
         when(mail.createMimeMessage()).thenAnswer(i -> new MimeMessage((Session) null));
-        when(data.dashboard(eq("alice"), eq(BOARD))).thenReturn(JSON.readTree("""
-                {"id": "%s", "name": "Sales overview",
-                 "widgets": [{"chartId": "c2", "x": 0, "y": 3, "w": 12, "h": 4}, {"chartId": "c1", "x": 0, "y": 0, "w": 4, "h": 3}],
-                 "charts": [
-                   {"id": "c1", "name": "Total revenue", "type": "KPI", "dataSourceId": "%s",
-                    "config": {"measures": [{"column": "revenue", "aggregation": "SUM"}], "display": {"numberFormat": "CURRENCY", "currency": "USD"}}},
-                   {"id": "c2", "name": "Revenue by region", "type": "BAR", "dataSourceId": "%s",
-                    "config": {"dimension": {"column": "region"}, "measures": [{"column": "revenue", "aggregation": "SUM"}]}}
-                 ]}""".formatted(BOARD, SALES, SALES)));
+        when(data.dashboard(eq("alice"), eq(BOARD))).thenReturn(JSON.readTree(BOARD_JSON));
+        when(data.viewable(eq("bob"), eq(BOARD))).thenReturn(JSON.readTree(
+                "{\"ownerId\": \"alice\", \"shared\": true, \"dashboard\": " + BOARD_JSON + "}"));
+        when(data.viewable(eq("carol"), eq(BOARD)))
+                .thenThrow(new ReportDataException("The dashboard was not found.", ReportDataException.Kind.NOT_FOUND));
         when(data.dashboard(eq("bob"), eq(BOARD)))
                 .thenThrow(new ReportDataException("The dashboard was not found.", ReportDataException.Kind.NOT_FOUND));
         when(data.chartData(eq("alice"), eq(SALES), any())).thenAnswer(i -> {
@@ -157,6 +162,8 @@ class ReportsIntegrationTest {
                 var part = multipart.getBodyPart(i);
                 if (part.isMimeType("image/png")) {
                     out.append("image/png\n");
+                } else if (part.isMimeType("application/pdf")) {
+                    out.append("application/pdf ").append(part.getFileName()).append('\n');
                 } else {
                     collect(part.getContent(), out);
                 }
@@ -286,5 +293,46 @@ class ReportsIntegrationTest {
         mvc.perform(put("/reports/{id}", id).with(user("alice", "ANALYST")).contentType(MediaType.APPLICATION_JSON).content(change))
                 .andExpect(status().isConflict());
         assertThat(scheduler.runDue(Instant.now().plus(Duration.ofDays(60)))).isZero();
+    }
+
+    @Test
+    void aReportCanCarryThePdf() throws Exception {
+        UUID id = UUID.fromString(JsonPath.read(create("alice", report("DAILY", ", \"attachPdf\": true"))
+                .andExpect(jsonPath("$.attachPdf").value(true))
+                .andReturn().getResponse().getContentAsString(), "$.id"));
+        scheduler.runDue(reports.findById(id).orElseThrow().getNextRunAt());
+        assertThat(html(sent(2).getFirst())).containsPattern("application/pdf Sales overview \\d{4}-\\d{2}-\\d{2}\\.pdf");
+    }
+
+    @Test
+    void anyoneWhoCanOpenADashboardCanDownloadIt() throws Exception {
+        byte[] pdf = mvc.perform(get("/reports/dashboards/{id}/export", BOARD).param("format", "pdf").param("zone", "Asia/Kolkata")
+                        .with(user("bob", "VIEWER")))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
+                        .string("Content-Type", "application/pdf"))
+                .andReturn().getResponse().getContentAsByteArray();
+        try (var doc = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            String text = new org.apache.pdfbox.text.PDFTextStripper().getText(doc);
+            assertThat(text).contains("Sales overview", "Total revenue", "$2,000.00", "Revenue by region", "Page 1 of");
+        }
+
+        byte[] xlsx = mvc.perform(get("/reports/dashboards/{id}/export", BOARD).param("format", "xlsx").with(user("bob", "VIEWER")))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray();
+        try (var workbook = new org.apache.poi.xssf.usermodel.XSSFWorkbook(new java.io.ByteArrayInputStream(xlsx))) {
+            var summary = workbook.getSheet("Summary");
+            assertThat(summary.getRow(0).getCell(0).getStringCellValue()).isEqualTo("Sales overview");
+            assertThat(summary.getRow(4).getCell(0).getStringCellValue()).isEqualTo("Total revenue");
+            assertThat(summary.getRow(4).getCell(1).getNumericCellValue()).isEqualTo(2000.0);
+            var chart = workbook.getSheet("Revenue by region");
+            assertThat(chart.getRow(0).getCell(1).getStringCellValue()).isEqualTo("Total revenue");
+            assertThat(chart.getRow(1).getCell(0).getStringCellValue()).isEqualTo("North");
+            assertThat(chart.getRow(1).getCell(1).getNumericCellValue()).isEqualTo(1200.0);
+        }
+
+        mvc.perform(get("/reports/dashboards/{id}/export", BOARD).with(user("carol", "VIEWER"))).andExpect(status().isNotFound());
+        mvc.perform(get("/reports/dashboards/{id}/export", BOARD).param("format", "docx").with(user("bob", "VIEWER")))
+                .andExpect(status().isBadRequest());
     }
 }

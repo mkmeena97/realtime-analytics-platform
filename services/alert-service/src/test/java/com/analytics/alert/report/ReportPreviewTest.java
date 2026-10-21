@@ -85,5 +85,13 @@ class ReportPreviewTest {
                 Instant.parse("2026-10-21T03:30:00Z"), ZoneId.of("Asia/Kolkata"));
         Files.writeString(dir.resolve("report.html"), html.replaceAll("cid:(chart-\\d+)", "$1.png"));
         assertThat(html).contains("Sales 2026 overview", "cid:chart-0", "Open the dashboard");
+
+        byte[] pdf = DashboardPdf.render(new Report("Sales 2026 overview", blocks, 0),
+                Instant.parse("2026-10-21T03:30:00Z"), ZoneId.of("Asia/Kolkata"));
+        Files.write(dir.resolve("dashboard.pdf"), pdf);
+        try (var doc = org.apache.pdfbox.Loader.loadPDF(pdf)) {
+            assertThat(doc.getNumberOfPages()).isGreaterThan(1);
+            assertThat(new org.apache.pdfbox.text.PDFTextStripper().getText(doc)).contains("Sales 2026 overview", "$423,100.00");
+        }
     }
 }

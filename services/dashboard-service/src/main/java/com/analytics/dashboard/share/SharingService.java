@@ -136,6 +136,17 @@ public class SharingService {
         return shares.findViewersOfSource(sourceId);
     }
 
+    /** A dashboard as someone may see it: their own, or shared with them (then shown with the owner's data). */
+    public record Viewable(String ownerId, boolean shared, DashboardResponse dashboard) {
+    }
+
+    @Transactional(readOnly = true)
+    public Viewable viewable(String userId, UUID dashboardId) {
+        java.util.Optional<Dashboard> own = dashboards.findByIdAndOwnerId(dashboardId, userId);
+        Dashboard dashboard = own.orElseGet(() -> sharedWithRecipient(userId, dashboardId));
+        return new Viewable(dashboard.getOwnerId(), own.isEmpty(), dashboardService.toResponse(dashboard));
+    }
+
     private Dashboard sharedWithRecipient(String recipientId, UUID dashboardId) {
         shares.findByIdDashboardIdAndIdRecipientId(dashboardId, recipientId)
                 .orElseThrow(() -> new NotFoundException("Dashboard not found."));

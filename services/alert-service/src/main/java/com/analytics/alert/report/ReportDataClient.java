@@ -78,6 +78,29 @@ public class ReportDataClient {
         }
     }
 
+    /**
+     * A dashboard the user owns or that was shared with them: {ownerId, shared, dashboard}. The charts
+     * are then loaded as the owner, the same way the dashboard page shows them.
+     */
+    public JsonNode viewable(String userId, UUID dashboardId) {
+        try {
+            return dashboards.get()
+                    .uri(b -> b.path("/internal/dashboards/{id}/viewable").queryParam("user", userId).build(dashboardId))
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + tokens.get())
+                    .retrieve()
+                    .body(JsonNode.class);
+        } catch (HttpClientErrorException e) {
+            if (e.getStatusCode().value() == 404) {
+                throw new ReportDataException("The dashboard was not found.", ReportDataException.Kind.NOT_FOUND);
+            }
+            log.error("The dashboard service refused an export request: {}", e.getStatusCode());
+            throw new ReportDataException("The dashboard could not be loaded right now.", ReportDataException.Kind.UNAVAILABLE);
+        } catch (RestClientException e) {
+            log.warn("Dashboard service unreachable: {}", e.getMessage());
+            throw new ReportDataException("The dashboard service is not reachable right now.", ReportDataException.Kind.UNAVAILABLE);
+        }
+    }
+
     /** One chart's data (the analytics service's AggregateResponse). */
     public JsonNode chartData(String ownerId, UUID sourceId, JsonNode config) {
         try {

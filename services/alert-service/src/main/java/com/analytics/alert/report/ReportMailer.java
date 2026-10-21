@@ -52,7 +52,7 @@ public class ReportMailer {
     }
 
     public MimeMessage message(Report report, UUID dashboardId, String recipient, String ownerName, String note,
-                               Instant at, ZoneId zone) throws MessagingException {
+                               Instant at, ZoneId zone, byte[] pdf) throws MessagingException {
         MimeMessage message = mail.createMimeMessage();
         MimeMessageHelper helper = new MimeMessageHelper(message, MimeMessageHelper.MULTIPART_MODE_RELATED, "UTF-8");
         helper.setFrom(from);
@@ -64,6 +64,10 @@ public class ReportMailer {
             if (block instanceof Image image) {
                 helper.addInline(image.contentId(), new ByteArrayResource(image.png()), "image/png");
             }
+        }
+        if (pdf != null) {
+            helper.addAttachment(DashboardExportController.safeName(report.dashboardName()) + " "
+                    + at.atZone(zone).toLocalDate() + ".pdf", new ByteArrayResource(pdf), "application/pdf");
         }
         return message;
     }

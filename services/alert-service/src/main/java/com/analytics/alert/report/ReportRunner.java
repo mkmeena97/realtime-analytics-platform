@@ -69,12 +69,20 @@ public class ReportRunner {
                     "The chart data could not be loaded right now.", built.dashboardName(), false, true);
         }
 
+        byte[] pdf = null;
+        if (report.isAttachPdf()) {
+            try {
+                pdf = DashboardPdf.render(built, started, report.schedule().zone());
+            } catch (RuntimeException e) {
+                log.warn("Could not make the PDF for report {}", report.getId(), e);
+            }
+        }
         List<String> failed = new ArrayList<>();
         String lastMailError = null;
         for (String recipient : to) {
             try {
                 mail.send(mailer.message(built, report.getDashboardId(), recipient, report.getOwnerName(), report.getNote(),
-                        started, report.schedule().zone()));
+                        started, report.schedule().zone(), pdf));
             } catch (MailException | jakarta.mail.MessagingException e) {
                 log.warn("Could not send report {} to a recipient: {}", report.getId(), e.getMessage());
                 failed.add(recipient);
@@ -89,6 +97,9 @@ public class ReportRunner {
         List<String> problems = new ArrayList<>();
         if (!failed.isEmpty()) {
             problems.add("Could not send to " + String.join(", ", failed) + ".");
+        }
+        if (report.isAttachPdf() && pdf == null) {
+            problems.add("The PDF could not be attached.");
         }
         if (built.missing() > 0) {
             problems.add(built.missing() == 1 ? "1 chart could not be included." : built.missing() + " charts could not be included.");

@@ -65,7 +65,7 @@ public class ReportService {
         Instant now = clock.instant();
         ReportSchedule report = new ReportSchedule(ownerId, now);
         report.define(ownerName, request.dashboardId(), dashboardName, schedule, recipients(request), request.note(),
-                request.enabled() == null || request.enabled(), now);
+                Boolean.TRUE.equals(request.attachPdf()), request.enabled() == null || request.enabled(), now);
         return tx.execute(status -> toResponse(reports.save(report)));
     }
 
@@ -81,7 +81,7 @@ public class ReportService {
                         "This report was changed somewhere else. Reload the page to see the latest version.");
             }
             report.define(ownerName, request.dashboardId(), dashboardName, schedule, recipients(request), request.note(),
-                    request.enabled() == null || request.enabled(), clock.instant());
+                    Boolean.TRUE.equals(request.attachPdf()), request.enabled() == null || request.enabled(), clock.instant());
             return toResponse(reports.saveAndFlush(report));
         });
     }
@@ -166,7 +166,7 @@ public class ReportService {
     static ReportResponse toResponse(ReportSchedule r) {
         return new ReportResponse(r.getId(), r.getDashboardId(), r.getDashboardName(), r.getFrequency(), r.getTimeOfDay(),
                 r.getDayOfWeek(), r.getDayOfMonth(), r.getTimeZone(), r.schedule().describe(),
-                ReportRunner.recipients(r.getRecipients()), r.getNote(), r.isEnabled(), r.getNextRunAt(), r.getLastRunAt(),
+                ReportRunner.recipients(r.getRecipients()), r.getNote(), r.isAttachPdf(), r.isEnabled(), r.getNextRunAt(), r.getLastRunAt(),
                 r.getLastStatus(), r.getLastError(), r.getCreatedAt(), r.getUpdatedAt(), r.getVersion());
     }
 
