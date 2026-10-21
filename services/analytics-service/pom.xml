@@ -32,6 +32,12 @@
             <groupId>org.duckdb</groupId>
             <artifactId>duckdb_jdbc</artifactId>
         </dependency>
+        <!-- Excel downloads -->
+        <dependency>
+            <groupId>org.apache.poi</groupId>
+            <artifactId>poi-ooxml</artifactId>
+            <version>5.4.1</version>
+        </dependency>
 
         <!-- Health, metrics and tracing -->
         <dependency>

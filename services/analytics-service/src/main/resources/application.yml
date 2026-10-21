@@ -58,3 +58,4 @@ app:
     timeout: ${QUERY_TIMEOUT:20s}
     duckdb-memory-limit: ${QUERY_DUCKDB_MEMORY:1GB}
     duckdb-threads: ${QUERY_DUCKDB_THREADS:4}
+    export-timeout: ${QUERY_EXPORT_TIMEOUT:120s}

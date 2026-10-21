@@ -88,6 +88,63 @@ public class QueryEngine {
         }
     }
 
+    /** Receives the rows of a download one at a time, as JDBC values (dates stay dates). */
+    @FunctionalInterface
+    public interface RowSink {
+        void row(Object[] values) throws java.io.IOException;
+    }
+
+    /**
+     * Runs only the data statement of a query (no count) and passes each row to {@code sink}, with
+     * the longer download time limit.
+     *
+     * @return how many rows were passed on
+     */
+    public long export(PreparedQuery query, RowSink sink) {
+        try (Connection connection = DriverManager.getConnection("jdbc:duckdb:")) {
+            configure(connection);
+            try (PreparedStatement data = connection.prepareStatement(query.dataSql())) {
+                bind(data, query.dataParams());
+                try (ResultSet rs = withTimeout(data, limits.exportTimeout().toMillis())) {
+                    long count = 0;
+                    while (rs.next()) {
+                        Object[] row = new Object[query.width()];
+                        for (int i = 1; i <= query.width(); i++) {
+                            row[i - 1] = exportValue(rs.getObject(i));
+                        }
+                        sink.row(row);
+                        count++;
+                    }
+                    return count;
+                }
+            }
+        } catch (QueryTimeoutException e) {
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                    "The download took too long. Add a filter or search to make it smaller.");
+        } catch (SQLException e) {
+            if (e.getMessage() != null && e.getMessage().contains("INTERRUPT")) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                        "The download took too long. Add a filter or search to make it smaller.");
+            }
+            log.warn("Export query failed: {}", e.getMessage());
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "The data could not be read.");
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /** Like {@link #jsonValue} but keeps dates and times as Java dates, for spreadsheets. */
+    static Object exportValue(Object value) {
+        return switch (value) {
+            case Timestamp t -> t.toLocalDateTime();
+            case java.sql.Date d -> d.toLocalDate();
+            case LocalDateTime t -> t;
+            case LocalDate d -> d;
+            case OffsetDateTime t -> t.toLocalDateTime();
+            default -> jsonValue(value);
+        };
+    }
+
     private void configure(Connection connection) throws SQLException {
         try (Statement sql = connection.createStatement()) {
             sql.execute("SET autoinstall_known_extensions = false");
@@ -109,6 +166,10 @@ public class QueryEngine {
 
     /** Executes the statement, cancelling it if it runs longer than the configured limit. */
     private ResultSet withTimeout(PreparedStatement statement) throws SQLException {
+        return withTimeout(statement, limits.timeout().toMillis());
+    }
+
+    private ResultSet withTimeout(PreparedStatement statement, long millis) throws SQLException {
         AtomicBoolean timedOut = new AtomicBoolean(false);
         ScheduledFuture<?> cancel = watchdog.schedule(() -> {
             timedOut.set(true);
@@ -117,7 +178,7 @@ public class QueryEngine {
             } catch (SQLException e) {
                 log.warn("Could not cancel a slow query", e);
             }
-        }, limits.timeout().toMillis(), TimeUnit.MILLISECONDS);
+        }, millis, TimeUnit.MILLISECONDS);
         try {
             return statement.executeQuery();
         } catch (SQLException e) {

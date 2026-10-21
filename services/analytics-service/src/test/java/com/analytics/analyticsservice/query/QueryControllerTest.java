@@ -29,6 +29,14 @@ import java.sql.Statement;
 import java.util.List;
 import java.util.UUID;
 
+import org.apache.poi.ss.usermodel.DateUtil;
+import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
@@ -37,6 +45,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -362,5 +371,55 @@ class QueryControllerTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("Unknown column \"missing\"."));
         aggregate("{\"measures\": []}").andExpect(status().isBadRequest());
+    }
+
+    private ResultActions export(String path, String format, String body) throws Exception {
+        return mvc.perform(post("/analytics/sources/{id}/" + path, SOURCE).param("format", format).with(alice())
+                .contentType(MediaType.APPLICATION_JSON).content(body));
+    }
+
+    @Test
+    void theTableDownloadsAsCsvWithItsFiltersAndSort() throws Exception {
+        byte[] body = export("rows/export", "csv", """
+                {"filters": [{"column": "region", "operator": "EQ", "value": "North"}],
+                 "sort": [{"column": "order_id", "direction": "DESC"}]}""")
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "text/csv;charset=UTF-8"))
+                .andExpect(header().string("X-Export-Rows", "25"))
+                .andExpect(header().string("X-Export-Truncated", "false"))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("Sales ")))
+                .andReturn().getResponse().getContentAsByteArray();
+        String text = new String(body, StandardCharsets.UTF_8);
+        assertThat(text).startsWith("\uFEFForder_id,region,revenue,day,delivered\r\n100,North,1050.0,2026-04-11,true\r\n");
+        assertThat(text.split("\r\n")).hasSize(26);
+    }
+
+    @Test
+    void theTableDownloadsAsExcelWithRealDates() throws Exception {
+        byte[] body = export("rows/export", "xlsx", "{}")
+                .andExpect(status().isOk())
+                .andExpect(header().string("X-Export-Rows", "100"))
+                .andReturn().getResponse().getContentAsByteArray();
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(body))) {
+            Sheet sheet = workbook.getSheet("Sales");
+            assertThat(sheet.getLastRowNum()).isEqualTo(100);
+            assertThat(sheet.getRow(0).getCell(1).getStringCellValue()).isEqualTo("region");
+            assertThat(sheet.getRow(1).getCell(0).getNumericCellValue()).isEqualTo(1.0);
+            assertThat(DateUtil.isCellDateFormatted(sheet.getRow(1).getCell(3))).isTrue();
+            assertThat(sheet.getRow(1).getCell(3).getLocalDateTimeCellValue().toLocalDate()).isEqualTo("2026-01-02");
+            assertThat(sheet.getRow(7).getCell(1)).isNull(); // row 7 has no region
+        }
+    }
+
+    @Test
+    void aChartsDataDownloadsWithItsLabels() throws Exception {
+        String text = export("aggregate/export", "csv", """
+                {"dimension": {"column": "region"}, "measures": [{"column": "revenue", "aggregation": "SUM"}], "sort": "LABEL_ASC"}""")
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String[] lines = text.substring(1).split("\r\n");
+        assertThat(lines[0]).startsWith("region,");
+        assertThat(lines).anyMatch(line -> line.startsWith("North,"));
+        export("aggregate/export", "pdf", "{\"measures\": [{\"aggregation\": \"COUNT\"}]}").andExpect(status().isBadRequest());
     }
 }
