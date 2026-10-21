@@ -27,6 +27,11 @@ class ReportRenderingTest {
         assertThat(ReportFormat.number(1200.0, json("{\"numberFormat\": \"CURRENCY\", \"currency\": \"USD\"}"), false)).isEqualTo("$1,200.00");
         assertThat(ReportFormat.number(3.0, json("{\"decimals\": 1}"), false)).isEqualTo("3.0");
         assertThat(ReportFormat.number(null, json("{}"), false)).isEqualTo("—");
+        assertThat(ReportFormat.number(5000.0, json("{}"), true)).isEqualTo("5K"); // axes use the short form from 1,000
+        assertThat(ReportFormat.number(5000.0, json("{}"), false)).isEqualTo("5,000");
+        assertThat(ChartImages.niceStep(13_240)).isEqualTo(20_000);
+        assertThat(ChartImages.niceStep(2_100)).isEqualTo(2_500);
+        assertThat(ChartImages.niceStep(0.7)).isEqualTo(1);
     }
 
     @Test

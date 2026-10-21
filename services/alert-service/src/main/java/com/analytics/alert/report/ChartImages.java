@@ -6,6 +6,7 @@ import org.jfree.chart.JFreeChart;
 import org.jfree.chart.axis.CategoryAxis;
 import org.jfree.chart.axis.CategoryLabelPositions;
 import org.jfree.chart.axis.NumberAxis;
+import org.jfree.chart.axis.NumberTickUnit;
 import org.jfree.chart.axis.ValueAxis;
 import org.jfree.chart.block.BlockBorder;
 import org.jfree.chart.labels.StandardPieSectionLabelGenerator;
@@ -13,17 +14,19 @@ import org.jfree.chart.plot.CategoryPlot;
 import org.jfree.chart.plot.PiePlot;
 import org.jfree.chart.plot.PlotOrientation;
 import org.jfree.chart.plot.XYPlot;
+import org.jfree.chart.renderer.AreaRendererEndType;
 import org.jfree.chart.renderer.category.AreaRenderer;
 import org.jfree.chart.renderer.category.BarRenderer;
 import org.jfree.chart.renderer.category.CategoryItemRenderer;
 import org.jfree.chart.renderer.category.LineAndShapeRenderer;
-import org.jfree.chart.renderer.category.StackedAreaRenderer;
 import org.jfree.chart.renderer.category.StandardBarPainter;
 import org.jfree.chart.renderer.xy.XYItemRenderer;
 import org.jfree.chart.title.LegendTitle;
 import org.jfree.chart.ui.RectangleEdge;
 import org.jfree.chart.ui.RectangleInsets;
 import org.jfree.data.category.DefaultCategoryDataset;
+import org.jfree.data.general.DatasetUtils;
+import org.jfree.data.Range;
 import org.jfree.data.general.DefaultPieDataset;
 import org.jfree.data.xy.XYSeries;
 import org.jfree.data.xy.XYSeriesCollection;
@@ -203,6 +206,8 @@ public final class ChartImages {
         styleAxis(values);
         values.setNumberFormatOverride(ReportFormat.axisFormat(display));
         values.setAxisLineVisible(false);
+        Range range = stacked ? DatasetUtils.findStackedRangeBounds(dataset) : DatasetUtils.findRangeBounds(dataset);
+        fewTicks(values, range);
 
         CategoryItemRenderer renderer = plot.getRenderer();
         List<String> names = new ArrayList<>(series.values().keySet());
@@ -221,7 +226,8 @@ public final class ChartImages {
                 lines.setSeriesShape(i, new Ellipse2D.Double(-3, -3, 6, 6));
             }
             lines.setDefaultShapesVisible(series.groups().size() <= 31);
-        } else if (renderer instanceof AreaRenderer || renderer instanceof StackedAreaRenderer) {
+        } else if (renderer instanceof AreaRenderer area) {
+            area.setEndType(AreaRendererEndType.LEVEL);
             plot.setForegroundAlpha(stacked ? 0.9f : 0.6f);
         }
         return chart;
@@ -309,6 +315,8 @@ public final class ChartImages {
             ((NumberAxis) axis).setNumberFormatOverride(ReportFormat.axisFormat(display));
             ((NumberAxis) axis).setAutoRangeIncludesZero(false);
         }
+        fewTicks((NumberAxis) plot.getDomainAxis(), points.getMinX() == points.getMaxX() ? null : new Range(points.getMinX(), points.getMaxX()));
+        fewTicks((NumberAxis) plot.getRangeAxis(), points.getMinY() == points.getMaxY() ? null : new Range(points.getMinY(), points.getMaxY()));
         XYItemRenderer renderer = plot.getRenderer();
         renderer.setSeriesPaint(0, colour("", 0, 1, display));
         renderer.setSeriesShape(0, new Ellipse2D.Double(-4, -4, 8, 8));
@@ -330,6 +338,33 @@ public final class ChartImages {
         axis.setLabelPaint(INK);
         axis.setAxisLinePaint(GRID);
         axis.setTickMarksVisible(false);
+    }
+
+    /** About five round steps (1, 2, 2.5 or 5 times a power of ten) instead of one every few pixels. */
+    static void fewTicks(NumberAxis axis, Range range) {
+        if (range == null) {
+            return;
+        }
+        double span = Math.max(Math.abs(range.getUpperBound()), Math.abs(range.getLowerBound()));
+        if (range.getLowerBound() < 0 && range.getUpperBound() > 0) {
+            span = range.getLength();
+        } else if (!axis.getAutoRangeIncludesZero()) {
+            span = range.getLength();
+        }
+        if (!(span > 0) || Double.isInfinite(span)) {
+            return;
+        }
+        axis.setTickUnit(new NumberTickUnit(niceStep(span / 5)), false, false);
+    }
+
+    static double niceStep(double raw) {
+        double power = Math.pow(10, Math.floor(Math.log10(raw)));
+        for (double factor : new double[]{1, 2, 2.5, 5, 10}) {
+            if (raw <= factor * power) {
+                return factor * power;
+            }
+        }
+        return 10 * power;
     }
 
     private static boolean showLegend(int seriesCount, JsonNode display) {

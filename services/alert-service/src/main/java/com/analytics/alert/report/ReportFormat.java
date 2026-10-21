@@ -59,8 +59,13 @@ public final class ReportFormat {
     }
 
     public static String compact(double value) {
+        return compact(value, 10_000);
+    }
+
+    /** Short form from {@code from} upwards: 12.5K, 3.4M. */
+    public static String compact(double value, double from) {
         double abs = Math.abs(value);
-        if (abs < 10_000) {
+        if (abs < from) {
             return plain(value);
         }
         String[] units = {"K", "M", "B", "T"};
@@ -105,7 +110,7 @@ public final class ReportFormat {
                 String sign = value < 0 ? "-" : "";
                 double abs = Math.abs(value);
                 if (axis) {
-                    return sign + symbol + compact(abs);
+                    return sign + symbol + compact(abs, 1000);
                 }
                 return sign + symbol + fixed(null, decimals == null ? 2 : decimals).format(abs);
             }
@@ -115,7 +120,7 @@ public final class ReportFormat {
                 if (decimals != null) {
                     return fixed(null, decimals).format(value);
                 }
-                return axis ? compact(value) : plain(value);
+                return axis ? compact(value, 1000) : plain(value);
         }
     }
 
