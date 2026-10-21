@@ -8,7 +8,7 @@ import java.util.Locale;
 
 /** File types data can be downloaded as. */
 public enum ExportFormat {
-    CSV("csv", MediaType.parseMediaType("text/csv; charset=UTF-8")),
+    CSV("csv", MediaType.parseMediaType("text/csv")), // UTF-8, marked by the BOM at the start
     XLSX("xlsx", MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"));
 
     private final String extension;

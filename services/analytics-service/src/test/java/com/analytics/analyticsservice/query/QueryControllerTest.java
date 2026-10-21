@@ -384,7 +384,7 @@ class QueryControllerTest {
                 {"filters": [{"column": "region", "operator": "EQ", "value": "North"}],
                  "sort": [{"column": "order_id", "direction": "DESC"}]}""")
                 .andExpect(status().isOk())
-                .andExpect(header().string("Content-Type", "text/csv;charset=UTF-8"))
+                .andExpect(header().string("Content-Type", "text/csv"))
                 .andExpect(header().string("X-Export-Rows", "25"))
                 .andExpect(header().string("X-Export-Truncated", "false"))
                 .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.containsString("Sales ")))
