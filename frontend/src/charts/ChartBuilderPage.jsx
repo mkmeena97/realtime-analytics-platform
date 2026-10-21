@@ -16,6 +16,7 @@ import ChartView from './ChartView.jsx'
 import {
   AGGREGATION_LABELS, CHART_TYPES, SERIES_COLORS, SPLITTABLE, aggregationsFor, isTemporal, shapeProblem,
 } from './chartOptions.js'
+import { DRILL_TYPES, MAX_DRILL, drillLevels } from './drill.js'
 
 const PREVIEW_DELAY_MS = 400
 const ROWS = '__rows__' // "count rows" has no column
@@ -50,6 +51,20 @@ export function defaultConfig(columns) {
     sort: group && isTemporal(group.type) ? 'LABEL_ASC' : 'VALUE_DESC',
     limit: 20,
   }
+}
+
+const GRANULARITY_WORDS = { DAY: 'day', WEEK: 'week', MONTH: 'month', QUARTER: 'quarter', YEAR: 'year' }
+
+/** What clicking a group in this chart will do, in a sentence. */
+export function drillHint(config, columnType) {
+  const levels = drillLevels(config).slice(1)
+  if (!levels.length) {
+    return 'Add a level so that clicking a bar, slice or row shows it broken down, e.g. region, then city.'
+  }
+  const describe = (l) => (isTemporal(columnType[l.column]) || l.granularity
+    ? (l.column === config.dimension.column ? `by ${GRANULARITY_WORDS[l.granularity]}` : `by ${l.column} (${GRANULARITY_WORDS[l.granularity ?? 'MONTH']})`)
+    : `by ${l.column}`)
+  return `Clicking a group shows it ${levels.slice(0, MAX_DRILL).map(describe).join(', then ')}.`
 }
 
 /** Keeps the settings drawable when the chart type changes. */
@@ -325,6 +340,59 @@ export default function ChartBuilderPage() {
                         ))}
                       </Stack>
                     </Box>
+
+                    {DRILL_TYPES.has(type) && config.dimension && (
+                      <Box>
+                        <Typography variant="subtitle2">Drill down</Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                          {drillHint(config, columnType)}
+                        </Typography>
+                        <Stack spacing={1}>
+                          {(config.drill ?? []).map((step, i) => (
+                            <Stack key={i} direction="row" spacing={1} alignItems="center">
+                              <TextField select size="small" fullWidth label={i === 0 ? 'Then by' : 'And then by'} value={step.column}
+                                onChange={(e) => update({
+                                  drill: config.drill.map((s, j) => (j === i
+                                    ? { column: e.target.value, granularity: isTemporal(columnType[e.target.value]) ? 'MONTH' : null }
+                                    : s)),
+                                })}>
+                                {columns.filter((c) => c.name !== config.dimension.column
+                                  && !config.drill.some((s, j) => j !== i && s.column === c.name)).map((c) => (
+                                  <MenuItem key={c.name} value={c.name}>{c.name}</MenuItem>
+                                ))}
+                              </TextField>
+                              {isTemporal(columnType[step.column]) && (
+                                <TextField select size="small" label="By" sx={{ minWidth: 110 }} value={step.granularity ?? 'MONTH'}
+                                  onChange={(e) => update({
+                                    drill: config.drill.map((s, j) => (j === i ? { ...s, granularity: e.target.value } : s)),
+                                  })}>
+                                  {GRANULARITIES.map((g) => <MenuItem key={g.value} value={g.value}>{g.label}</MenuItem>)}
+                                </TextField>
+                              )}
+                              <Tooltip title="Remove this level">
+                                <IconButton aria-label={`Remove drill-down level ${i + 1}`}
+                                  onClick={() => update({ drill: config.drill.filter((_, j) => j !== i) })}>×</IconButton>
+                              </Tooltip>
+                            </Stack>
+                          ))}
+                          {(config.drill?.length ?? 0) < MAX_DRILL && (
+                            <Button size="small" sx={{ alignSelf: 'flex-start' }}
+                              disabled={columns.filter((c) => c.name !== config.dimension.column
+                                && !(config.drill ?? []).some((s) => s.column === c.name)).length === 0}
+                              onClick={() => {
+                                const next = columns.find((c) => c.name !== config.dimension.column
+                                  && !(config.drill ?? []).some((s) => s.column === c.name))
+                                update({
+                                  drill: [...(config.drill ?? []),
+                                    { column: next.name, granularity: isTemporal(next.type) ? 'MONTH' : null }],
+                                })
+                              }}>
+                              Add a level
+                            </Button>
+                          )}
+                        </Stack>
+                      </Box>
+                    )}
 
                     <Accordion disableGutters variant="outlined" sx={{ '&:before': { display: 'none' } }}>
                       <AccordionSummary expandIcon={<span aria-hidden>▾</span>}>

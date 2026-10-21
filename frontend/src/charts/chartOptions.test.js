@@ -94,7 +94,7 @@ describe('chartOptions', () => {
 
   it('plots one point per group on a scatter chart, with both values in the tooltip', () => {
     const option = buildOption('SCATTER', result([['North', 10, 200], ['South', 4, 90]], ['Orders', 'Total revenue']))
-    expect(option.series[0].data[0]).toEqual({ value: [10, 200], name: 'North' })
+    expect(option.series[0].data[0]).toEqual({ value: [10, 200], name: 'North', raw: 'North' })
     expect(option.xAxis.name).toBe('Orders')
     expect(option.yAxis.name).toBe('Total revenue')
     expect(option.tooltip.formatter({ name: 'North', value: [10, 200] })).toContain('Total revenue: 200')

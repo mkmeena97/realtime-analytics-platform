@@ -8,12 +8,15 @@ import { CanvasRenderer } from 'echarts/renderers'
 echarts.use([BarChart, LineChart, PieChart, ScatterChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 
 /** Renders an ECharts option and keeps it sized to its container. */
-export default function EChart({ option, height = 320, ariaLabel }) {
+export default function EChart({ option, height = 320, ariaLabel, onClick }) {
   const ref = useRef(null)
   const chart = useRef(null)
+  const clickHandler = useRef(onClick)
+  useEffect(() => { clickHandler.current = onClick }, [onClick])
 
   useEffect(() => {
     chart.current = echarts.init(ref.current)
+    chart.current.on('click', (params) => clickHandler.current?.(params))
     const observer = new ResizeObserver(() => chart.current?.resize())
     observer.observe(ref.current)
     return () => {
@@ -27,5 +30,5 @@ export default function EChart({ option, height = 320, ariaLabel }) {
     chart.current?.setOption(option, { notMerge: true })
   }, [option])
 
-  return <div ref={ref} role="img" aria-label={ariaLabel} style={{ width: '100%', height }} />
+  return <div ref={ref} role="img" aria-label={ariaLabel} style={{ width: '100%', height, cursor: onClick ? 'pointer' : undefined }} />
 }

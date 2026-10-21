@@ -254,7 +254,7 @@ function scatter(result, mode, display) {
   const format = makeFormatter(display)
   const axisFormat = makeFormatter(display, { axis: true })
   const [xMeasure, yMeasure] = result.measures
-  const points = result.rows.map((row) => ({ value: [row[1], row[2]], name: formatGroupLabel(row[0], result.dimension) }))
+  const points = result.rows.map((row) => ({ value: [row[1], row[2]], name: formatGroupLabel(row[0], result.dimension), raw: row[0] }))
   const axis = (title, fallback, horizontalAxis) => ({
     type: 'value', scale: true,
     splitLine: { lineStyle: { color: ink.grid } },
@@ -287,13 +287,18 @@ function escapeHtml(text) {
 /** Pie data with small slices folded into "Other", so colours never repeat. */
 export function pieSlices(result) {
   const slices = result.rows
-    .map((row) => ({ name: formatGroupLabel(row[0], result.dimension), value: row[1] }))
+    .map((row) => ({ name: formatGroupLabel(row[0], result.dimension), value: row[1], raw: row[0] }))
     .filter((s) => typeof s.value === 'number' && s.value > 0)
     .sort((a, b) => b.value - a.value)
   if (slices.length <= MAX_PIE_SLICES + 1) return slices
   const kept = slices.slice(0, MAX_PIE_SLICES)
   const other = slices.slice(MAX_PIE_SLICES).reduce((sum, s) => sum + s.value, 0)
-  return [...kept, { name: OTHER_LABEL, value: other }]
+  return [...kept, { name: OTHER_LABEL, value: other }] // no raw value: "Other" is many groups
+}
+
+/** The raw group values in the order a bar, line or area chart draws them. */
+export function cartesianGroups(result) {
+  return result.breakdown ? pivot(result).groups : result.rows.map((row) => row[0])
 }
 
 function pie(result, mode, display) {
