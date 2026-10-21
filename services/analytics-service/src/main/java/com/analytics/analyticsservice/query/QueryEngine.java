@@ -136,6 +136,7 @@ public class QueryEngine {
     /** Like {@link #jsonValue} but keeps dates and times as Java dates, for spreadsheets. */
     static Object exportValue(Object value) {
         return switch (value) {
+            case null -> null;
             case Timestamp t -> t.toLocalDateTime();
             case java.sql.Date d -> d.toLocalDate();
             case LocalDateTime t -> t;
