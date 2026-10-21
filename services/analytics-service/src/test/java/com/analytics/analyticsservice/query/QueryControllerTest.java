@@ -422,4 +422,21 @@ class QueryControllerTest {
         assertThat(lines).anyMatch(line -> line.startsWith("North,"));
         export("aggregate/export", "pdf", "{\"measures\": [{\"aggregation\": \"COUNT\"}]}").andExpect(status().isBadRequest());
     }
+
+    @Autowired
+    com.analytics.analyticsservice.export.ExportController exports;
+
+    @Test
+    void zzDirectCallShowsAnyError() throws Exception {
+        org.springframework.security.oauth2.jwt.Jwt token = org.springframework.security.oauth2.jwt.Jwt.withTokenValue("t")
+                .header("alg", "none").subject(OWNER).claim("roles", List.of("VIEWER")).build();
+        var request = tools.jackson.databind.json.JsonMapper.builder().build().readValue(
+                "{\"dimension\": {\"column\": \"region\"}, \"measures\": [{\"column\": \"revenue\", \"aggregation\": \"SUM\"}]}",
+                AggregateRequest.class);
+        var response = exports.aggregate(SOURCE, "csv", null, request, token);
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        try (var in = response.getBody().getInputStream()) {
+            assertThat(new String(in.readAllBytes(), StandardCharsets.UTF_8)).contains("North");
+        }
+    }
 }
