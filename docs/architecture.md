@@ -25,9 +25,9 @@ Browser ──► Frontend (React, served by Vite in dev / Nginx in Docker)
 | Keycloak | 8180 | Ready | Users, login, password policy, brute-force lockout, roles; later SSO, MFA, organizations |
 | api-gateway | 8065 | Ready | Login flow, session cookie, CSRF, token relay, routing, rate limiting, `/api/me` |
 | datasource-service | 8066 | Ready | File uploads, Parquet conversion, column detection, kept originals, API sources with scheduled refresh and change detection |
-| analytics-service | 8067 | Started | Table queries (paging, sorting, search, filters) with DuckDB on Parquet; chart aggregations next |
+| analytics-service | 8067 | Ready | Table queries and chart aggregations with DuckDB on Parquet; CSV and Excel downloads |
 | dashboard-service | 8068 | Ready | Saved charts, dashboards, overview dashboards per data source, and sharing (own database); removes charts and overviews of deleted sources |
-| alert-service | 5050 | Ready | Alert rules, checks when data changes, metric history, alert history, in-app and email notifications; scheduled reports next |
+| alert-service | 5050 | Ready | Alerts (rules, history, in-app and email notifications), scheduled reports, dashboard PDF and Excel downloads |
 | Mailpit | 1025 (SMTP), 8025 (inbox) | Local only | Catches every email sent locally |
 | realtime-service | 8069 | Ready | WebSocket at `/api/live`: tells each user's open pages when their data changed |
 | PostgreSQL | 5440 | Ready | One database and one login per service |
@@ -56,6 +56,32 @@ port: the service port plus 1000 (9065 ... 9069, then 6050, 6051, ...).
 6. If email was chosen, a scheduled sender picks up pending emails (`SKIP LOCKED`, so several instances
    can run) and retries failures after 1, 2, 4, 8 and 16 minutes before giving up.
 7. When a source is deleted, its alerts and their history are deleted too.
+
+## How a scheduled report is sent
+
+1. Every 30 seconds the alert service looks for reports that are due. Each one is leased in a short
+   transaction (`FOR UPDATE SKIP LOCKED`, lease of 15 minutes), so with several instances a report
+   is sent once, and an instance that stops mid-send hands it to another when the lease runs out.
+2. It loads the dashboard from the dashboard service (`/internal/dashboards/{id}?owner=`) and each
+   chart's data from the analytics service, as the owner, with its own service login.
+3. Charts are drawn as PNG pictures (JFreeChart, the app's palette and rules); number cards and
+   tables are written as HTML. With "attach a PDF", the same content is laid out on A4 (PDFBox).
+4. Each recipient gets their own email with the pictures embedded. The send is recorded, and the
+   next time is worked out in the report's time zone (daylight saving time included). A failed
+   send is tried again after 5 and 10 minutes.
+
+Dashboard downloads use the same steps. Someone a dashboard is shared with can download it: the
+dashboard service confirms access (`/internal/dashboards/{id}/viewable?user=`) and says whose data
+it shows.
+
+## How drill-down works
+
+A chart's settings can hold a drill-down path (up to three columns); a chart over time drills into
+finer periods by itself. Clicking a group adds a filter for it (a date range for periods) and shows
+the next level. For your own charts the app sends that request to the analytics service. On a
+shared dashboard the app sends only the clicked values, and the dashboard service builds the
+request from the chart's own path (`share/Drill.java`), so viewers can follow the path the owner
+set up and cannot ask other questions of the owner's data.
 
 ## How a table query flows
 

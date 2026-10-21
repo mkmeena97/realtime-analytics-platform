@@ -53,9 +53,9 @@ Users are told when a metric crosses a limit, can receive dashboards on a schedu
 | Aggregated history and trend charts | 13 | One stored point per metric per interval, with automatic clean-up after the retention period. **Done.** |
 | Alert rules and evaluation | 13-14 | Above, below, equal, and percentage-change conditions, with a cool-down period. **Done.** |
 | Notifications and alert history | 14-15 | In-app notifications over WebSocket, email, and a record of every triggered alert. **Done.** |
-| Scheduled reports | 15-16 | A dashboard emailed at a set time. |
-| Export | 16 | CSV, Excel, and PDF export of tables and dashboards. |
-| Drill-down analytics | 17-18 | Click a bar, slice, or point to see the next level of detail, such as from region to city, with a path back up. |
+| Scheduled reports | 15-16 | A dashboard emailed at a set time. **Done**: daily, weekdays, weekly or monthly in the owner's time zone, charts as pictures, optional PDF, test sends, send history. |
+| Export | 16 | CSV, Excel, and PDF export of tables and dashboards. **Done**, plus chart pictures (PNG) and chart data. |
+| Drill-down analytics | 17-18 | Click a bar, slice, or point to see the next level of detail, such as from region to city, with a path back up. **Done**, also for table rows and on shared dashboards. |
 
 **Depends on:** The Sync Service from Phase 2, which triggers alert checks when data changes. Drill-down builds on the filters from Phase 2.
 

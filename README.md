@@ -27,7 +27,7 @@ services/
   analytics-service/      Query engine (DuckDB): tables and chart aggregations
   dashboard-service/      Saved charts and dashboards
   realtime-service/       Live updates to open pages (WebSocket)
-  alert-service/          Alert rules, checks when data changes, alert history and email
+  alert-service/          Alerts, scheduled reports, dashboard PDF and Excel downloads, email
   Dockerfile              One image recipe for every service
 frontend/                 React app
 infra/
@@ -217,6 +217,12 @@ All paths go through the gateway and need a signed-in session.
   fixed decimals, values written on the chart, a colour from the platform palette, legend, stacking,
   horizontal bars and axis titles. Colours come from a fixed, colour-blind-checked palette and stay
   with their series when the data changes.
+- **Drill down**: click a bar, slice, point or table row to see that group in more detail. A chart
+  over time goes from year to quarter, month and day by itself; for other charts, add up to three
+  levels under **Drill down** in the chart builder (for example region, then city, then store).
+  The line above the chart (All region › North › Pune) takes you back up. Overview dashboards drill
+  from each category into the others. On a shared dashboard viewers can follow the chart's levels,
+  and nothing else of the owner's data.
 
 ### Dashboards
 
@@ -264,6 +270,45 @@ Locally, emails go to Mailpit: open <http://localhost:8025> to read them. To sen
 | GET | `/api/alerts/events?ruleId=&limit=` | Fired alerts, newest first |
 | GET | `/api/alerts/events/unread-count` | `{ "count": n }` |
 | POST | `/api/alerts/events/read` | Mark all as read |
+
+### Scheduled reports
+
+**Reports** in the sidebar (Analysts and Admins) emails a dashboard on a schedule: every day, every
+weekday, one day a week or one day a month, at a time in your time zone. The email has the number
+cards, every chart as a picture and tables as tables, plus a link to the dashboard; it can also carry
+the dashboard as a PDF. Each person on the list (up to 20) gets their own email, so nobody sees who
+else gets it. **Send me a test** sends it to you only; **Send to everyone now** sends it out of
+schedule (at most once every five minutes). Every send is listed with its result. If the mail
+server is down the send is tried again after 5 and 10 minutes; if the dashboard is deleted the
+report turns itself off. You can also start a report from a dashboard with **Schedule email**.
+
+Locally, the emails arrive in Mailpit (<http://localhost:8025>).
+
+| Method | Path | Description |
+|---|---|---|
+| GET, POST | `/api/reports` | List or create reports |
+| GET, PUT, DELETE | `/api/reports/{id}` | One report (PUT needs the `version` you edited) |
+| POST | `/api/reports/{id}/send?to=me\|everyone` | Send now |
+| GET | `/api/reports/{id}/runs` | The last 20 sends |
+
+### Downloads
+
+- **Tables**: **Download** on a data source's table gives CSV or Excel of every row that matches the
+  search and filters, in the table's order (up to 1,000,000 rows).
+- **Charts**: the ⋮ menu of a chart on a dashboard downloads the picture (PNG) or, for your own
+  charts, the numbers behind it (CSV or Excel).
+- **Dashboards**: **Download** on a dashboard gives a PDF (every chart, ready to print or send) or an
+  Excel file (a summary sheet plus one sheet with the numbers behind each chart). People a
+  dashboard is shared with can download it too.
+
+CSV files start with a byte-order mark so Excel reads accents correctly, and text that a spreadsheet
+would run as a formula is written with a leading apostrophe.
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/analytics/sources/{id}/rows/export?format=csv\|xlsx` | Table rows; body: `sort`, `search`, `filters` |
+| POST | `/api/analytics/sources/{id}/aggregate/export?format=csv\|xlsx&name=` | A chart's numbers; body: the chart's settings |
+| GET | `/api/reports/dashboards/{id}/export?format=pdf\|xlsx&zone=` | A whole dashboard |
 
 ### Light and dark theme
 
