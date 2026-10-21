@@ -213,6 +213,7 @@ export default function HomePage() {
             actions={!isShared && canEdit && (
               <>
                 <Button onClick={() => setDialog('share')}>Share</Button>
+                <Button component={RouterLink} to={`/reports?new=1&dashboard=${dashboard.id}`}>Schedule email</Button>
                 <Button variant="outlined" component={RouterLink} to="/sources">Add data</Button>
                 <Button variant="contained" component={RouterLink} to={`/dashboards/${dashboard.id}?edit=1`}>Edit dashboard</Button>
               </>

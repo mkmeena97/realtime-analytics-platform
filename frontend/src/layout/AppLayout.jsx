@@ -18,6 +18,7 @@ const NAV = [
   { to: '/charts', label: 'Charts', match: (p) => p.startsWith('/charts') },
   { to: '/dashboards', label: 'Dashboards', match: (p) => p.startsWith('/dashboards') || p.startsWith('/shared') },
   { to: '/alerts', label: 'Alerts', match: (p) => p.startsWith('/alerts'), editorsOnly: true },
+  { to: '/reports', label: 'Reports', match: (p) => p.startsWith('/reports'), editorsOnly: true },
 ]
 
 const LIVE = {

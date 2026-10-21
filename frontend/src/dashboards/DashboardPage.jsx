@@ -177,6 +177,7 @@ export default function DashboardPage() {
                   ) : (
                     <>
                       <Button onClick={() => setSharing(true)}>Share</Button>
+                      <Button component={RouterLink} to={`/reports?new=1&dashboard=${dashboard.id}`}>Schedule email</Button>
                       <Button variant="outlined" onClick={() => startEditing(dashboard)}>Edit layout</Button>
                     </>
                   )}
