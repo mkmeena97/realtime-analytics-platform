@@ -354,7 +354,7 @@ public final class ChartImages {
         if (!(span > 0) || Double.isInfinite(span)) {
             return;
         }
-        axis.setTickUnit(new NumberTickUnit(niceStep(span / 5)), false, false);
+        axis.setTickUnit(new NumberTickUnit(niceStep(span / 5)), false, true);
     }
 
     static double niceStep(double raw) {
