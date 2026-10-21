@@ -67,7 +67,7 @@ Instant updates from event streams, support for several organizations, AI-assist
 
 | Work item | Weeks | Scope |
 |---|---|---|
-| Webhooks | 19 | Sources push changes to the platform for instant updates. |
+| Webhooks | 19 | Sources push changes to the platform for instant updates. **Done**: webhook data sources (add or replace) and refresh-now webhooks for API sources. |
 | Kafka integration | 19-21 | Continuous event streams from applications, IoT devices, and logs. |
 | Slack and Teams notifications | 21 | Alert delivery to team channels by webhook. |
 | Multi-tenant support and audit logging | 22-23 | Separate organizations on one installation, with a record of who did what. |

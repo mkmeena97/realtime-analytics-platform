@@ -189,6 +189,33 @@ All paths go through the gateway and need a signed-in session.
   your own computer, set `API_SOURCES_ALLOW_PRIVATE_NETWORKS=true` in `.env` (development only).
 - Limits: 20 MB per answer, 30 seconds per call, 100 connected APIs per user.
 
+### Webhooks
+
+- **Receive by webhook** (Data sources page) creates a data source that other systems push records
+  to: an app, a script, a device, or a tool like Zapier. Each delivery shows up in charts within a
+  few seconds. Choose **Add each delivery** for events (orders, readings; the newest 5 million rows
+  are kept) or **Replace the data each time** for snapshots (stock levels, a price list).
+- Send a POST to the webhook address with the token in the `X-Webhook-Token` header (or `?token=`
+  for senders that cannot set headers) and JSON as the body: one record, a list of records, or
+  `{"records": [...]}`. Up to 10,000 records or 5 MB per delivery. Every record gets a
+  `received_at` time. New fields become new columns.
+- An **API source** can have a webhook too (⋮ → Refresh webhook): a POST to it fetches the API again
+  within seconds, instead of waiting for the next scheduled refresh.
+- The token is shown once and only its hash is stored; **Create a new token** replaces it at once.
+  Deliveries are limited per webhook (10 per second, bursts of 50).
+
+```powershell
+Invoke-RestMethod -Method Post -Uri "http://localhost:5173/api/hooks/<source id>" `
+  -Headers @{"X-Webhook-Token"="<token>"} -ContentType "application/json" `
+  -Body '[{"sensor": "A", "temperature": 21.5}]'
+```
+
+| Method | Path | Description |
+|---|---|---|
+| POST | `/api/hooks/{id}` | A delivery (no login; the token is the credential). 202 Accepted |
+| POST | `/api/datasources/push` | Create a webhook source: `{name, mode: APPEND\|REPLACE}`; returns the token once |
+| POST, DELETE | `/api/datasources/{id}/hook-token` | New token (old one stops working), or turn an API source's webhook off |
+
 ### Home and overview dashboards
 
 - The home page is a dashboard. Pick any of your own or shared dashboards from its title; the last

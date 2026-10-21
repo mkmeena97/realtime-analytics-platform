@@ -24,7 +24,7 @@ Browser ──► Frontend (React, served by Vite in dev / Nginx in Docker)
 |---|---|---|---|
 | Keycloak | 8180 | Ready | Users, login, password policy, brute-force lockout, roles; later SSO, MFA, organizations |
 | api-gateway | 8065 | Ready | Login flow, session cookie, CSRF, token relay, routing, rate limiting, `/api/me` |
-| datasource-service | 8066 | Ready | File uploads, Parquet conversion, column detection, kept originals, API sources with scheduled refresh and change detection |
+| datasource-service | 8066 | Ready | File uploads, Parquet conversion, column detection, kept originals, API sources with scheduled refresh and change detection, webhooks |
 | analytics-service | 8067 | Ready | Table queries and chart aggregations with DuckDB on Parquet; CSV and Excel downloads |
 | dashboard-service | 8068 | Ready | Saved charts, dashboards, overview dashboards per data source, and sharing (own database); removes charts and overviews of deleted sources |
 | alert-service | 5050 | Ready | Alerts (rules, history, in-app and email notifications), scheduled reports, dashboard PDF and Excel downloads |
@@ -56,6 +56,22 @@ port: the service port plus 1000 (9065 ... 9069, then 6050, 6051, ...).
 6. If email was chosen, a scheduled sender picks up pending emails (`SKIP LOCKED`, so several instances
    can run) and retries failures after 1, 2, 4, 8 and 16 minutes before giving up.
 7. When a source is deleted, its alerts and their history are deleted too.
+
+## How a webhook delivery flows
+
+1. Another system POSTs JSON to `/api/hooks/{sourceId}`. The gateway lets this path through without
+   a session or CSRF token (it is not called by browsers), caps the size at 6 MB and rate-limits per
+   webhook in Redis.
+2. The data source service compares the `X-Webhook-Token` with the stored SHA-256 hash (constant
+   time; the same 401 for an unknown source and a wrong token). For an API source it only moves
+   the next refresh to now. For a webhook source it checks the records, stamps each with
+   `received_at` and stores the delivery in `push_batches` in PostgreSQL, then answers 202.
+3. Every 2 seconds `PushApplier` takes each source with waiting deliveries under a PostgreSQL
+   advisory lock (one instance per source), merges them into the Parquet file with DuckDB
+   (`UNION ALL BY NAME`, so new fields become columns; the newest 5 million rows are kept, or only
+   the latest delivery in replace mode), and announces DataSourceReady or DataSourceRefreshed
+   through the outbox. From there it is the usual path: live updates, alerts, overview dashboard.
+   A burst of deliveries is merged in one go, so the file is rewritten once, not per delivery.
 
 ## How a scheduled report is sent
 
