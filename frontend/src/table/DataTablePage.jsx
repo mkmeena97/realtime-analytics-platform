@@ -5,6 +5,8 @@ import {
   TableContainer, TableHead, TablePagination, TableRow, TableSortLabel, TextField, Typography,
 } from '@mui/material'
 import api from '../api/client.js'
+import { download } from '../api/download.js'
+import DownloadMenu from '../common/DownloadMenu.jsx'
 import { useSourceVersion } from '../live/LiveContext.jsx'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { canEditData } from '../auth/roles.js'
@@ -107,9 +109,27 @@ export default function DataTablePage() {
             </Typography>
           )}
         </Box>
-          {canEditData(user.roles) && result && (
-            <Button variant="contained" component={RouterLink} to={`/charts/new?source=${id}`}>Create chart</Button>
-          )}
+          <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
+            {result && (
+              <DownloadMenu items={['csv', 'xlsx'].map((format) => ({
+                label: format === 'csv' ? 'CSV' : 'Excel',
+                hint: narrowed ? 'The rows that match your search and filters' : 'Every row',
+                run: async () => {
+                  const headers = await download({
+                    method: 'post', url: `/analytics/sources/${id}/rows/export`, params: { format },
+                    data: { sort: sort ? [sort] : [], search: search || null, filters },
+                    fallbackName: `${result.sourceName}.${format}`,
+                  })
+                  return headers['x-export-truncated'] === 'true'
+                    ? `The file has the first ${numberFormat.format(Number(headers['x-export-rows']))} rows; add a filter to get the rest.`
+                    : null
+                },
+              }))} />
+            )}
+            {canEditData(user.roles) && result && (
+              <Button variant="contained" component={RouterLink} to={`/charts/new?source=${id}`}>Create chart</Button>
+            )}
+          </Stack>
         </Stack>
 
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} alignItems={{ sm: 'center' }}>

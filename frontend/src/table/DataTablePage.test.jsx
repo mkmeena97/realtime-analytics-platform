@@ -11,7 +11,16 @@ vi.mock('../auth/AuthContext.jsx', () => ({
 const requests = []
 let reply = () => Promise.resolve({ data: page() })
 vi.mock('../api/client.js', () => ({
-  default: { post: (url, body) => { requests.push({ url, body }); return reply(url, body) } },
+  default: {
+    post: (url, body) => { requests.push({ url, body }); return reply(url, body) },
+    request: (config) => {
+      requests.push({ url: config.url, body: config.data, params: config.params })
+      return Promise.resolve({
+        data: new Blob(['a,b']),
+        headers: { 'content-disposition': "attachment; filename*=UTF-8''Sales%202026%202026-10-21.csv", 'x-export-truncated': 'false' },
+      })
+    },
+  },
   logout: vi.fn(),
 }))
 
@@ -107,5 +116,23 @@ describe('DataTablePage', () => {
     renderPage()
 
     expect(await screen.findByText('This data source is still being processed. Try again in a moment.')).toBeInTheDocument()
+  })
+
+  it('downloads the rows that match the search and filters', async () => {
+    URL.createObjectURL = vi.fn(() => 'blob:x')
+    URL.revokeObjectURL = vi.fn()
+    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    renderPage()
+    await screen.findByRole('heading', { name: 'Sales 2026' })
+    await userEvent.type(screen.getByLabelText('Search all columns'), 'North')
+    await waitFor(() => expect(lastBody().search).toBe('North'))
+
+    await userEvent.click(screen.getByRole('button', { name: 'Download' }))
+    await userEvent.click(screen.getByRole('menuitem', { name: /Excel/ }))
+    await waitFor(() => expect(click).toHaveBeenCalled())
+    const exported = requests.find((r) => r.url === '/analytics/sources/s1/rows/export')
+    expect(exported.params).toEqual({ format: 'xlsx' })
+    expect(exported.body).toEqual({ sort: [], search: 'North', filters: [] })
+    click.mockRestore()
   })
 })

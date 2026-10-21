@@ -4,6 +4,8 @@ import {
   Alert, Box, Button, CircularProgress, Divider, ListSubheader, Menu, MenuItem, Paper, Snackbar, Stack, Typography,
 } from '@mui/material'
 import api from '../api/client.js'
+import { download } from '../api/download.js'
+import DownloadMenu, { dashboardDownloads } from '../common/DownloadMenu.jsx'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { canEditData } from '../auth/roles.js'
 import AppLayout from '../layout/AppLayout.jsx'
@@ -210,12 +212,17 @@ export default function HomePage() {
           <PageHeader
             title={<DashboardSwitcher current={dashboard} own={own} shared={shared} onPick={pick} />}
             description={isShared ? 'Shared with you, view only.' : dashboard.description}
-            actions={!isShared && canEdit && (
+            actions={(
               <>
-                <Button onClick={() => setDialog('share')}>Share</Button>
-                <Button component={RouterLink} to={`/reports?new=1&dashboard=${dashboard.id}`}>Schedule email</Button>
-                <Button variant="outlined" component={RouterLink} to="/sources">Add data</Button>
-                <Button variant="contained" component={RouterLink} to={`/dashboards/${dashboard.id}?edit=1`}>Edit dashboard</Button>
+                <DownloadMenu items={dashboardDownloads(download, dashboard)} />
+                {!isShared && canEdit && (
+                  <>
+                    <Button onClick={() => setDialog('share')}>Share</Button>
+                    <Button component={RouterLink} to={`/reports?new=1&dashboard=${dashboard.id}`}>Schedule email</Button>
+                    <Button variant="outlined" component={RouterLink} to="/sources">Add data</Button>
+                    <Button variant="contained" component={RouterLink} to={`/dashboards/${dashboard.id}?edit=1`}>Edit dashboard</Button>
+                  </>
+                )}
               </>
             )}
           />

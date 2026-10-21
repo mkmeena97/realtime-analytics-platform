@@ -5,6 +5,8 @@ import {
   ListItemText, Paper, Stack, TextField, Typography,
 } from '@mui/material'
 import api from '../api/client.js'
+import { download } from '../api/download.js'
+import DownloadMenu, { dashboardDownloads } from '../common/DownloadMenu.jsx'
 import { useAuth } from '../auth/AuthContext.jsx'
 import { canEditData } from '../auth/roles.js'
 import AppLayout from '../layout/AppLayout.jsx'
@@ -176,6 +178,7 @@ export default function DashboardPage() {
                     </>
                   ) : (
                     <>
+                      <DownloadMenu items={dashboardDownloads(download, dashboard)} />
                       <Button onClick={() => setSharing(true)}>Share</Button>
                       <Button component={RouterLink} to={`/reports?new=1&dashboard=${dashboard.id}`}>Schedule email</Button>
                       <Button variant="outlined" onClick={() => startEditing(dashboard)}>Edit layout</Button>

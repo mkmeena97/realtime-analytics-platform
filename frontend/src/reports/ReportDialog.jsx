@@ -15,7 +15,7 @@ const ZONES = timeZones()
 function emptyForm(email, dashboardId) {
   return {
     dashboardId: dashboardId ?? '', frequency: 'WEEKLY', time: '09:00', dayOfWeek: 1, dayOfMonth: 1,
-    timeZone: browserTimeZone(), recipients: email ? [email.toLowerCase()] : [], note: '', enabled: true,
+    timeZone: browserTimeZone(), recipients: email ? [email.toLowerCase()] : [], note: '', attachPdf: false, enabled: true,
   }
 }
 
@@ -67,7 +67,8 @@ export default function ReportDialog({ open, report, dashboardId, onClose, onSav
       dashboardId: form.dashboardId, frequency: form.frequency, time: form.time,
       dayOfWeek: form.frequency === 'WEEKLY' ? form.dayOfWeek : null,
       dayOfMonth: form.frequency === 'MONTHLY' ? form.dayOfMonth : null,
-      timeZone: form.timeZone, recipients, note: form.note.trim() || null, enabled: form.enabled, version: report?.version,
+      timeZone: form.timeZone, recipients, note: form.note.trim() || null, attachPdf: form.attachPdf, enabled: form.enabled,
+      version: report?.version,
     }
     try {
       const { data } = editing
@@ -152,6 +153,9 @@ export default function ReportDialog({ open, report, dashboardId, onClose, onSav
           <TextField label="Note at the top of the email (optional)" value={form.note} multiline minRows={2}
             onChange={(e) => set({ note: e.target.value })} slotProps={{ htmlInput: { maxLength: 500 } }}
             placeholder="e.g. Numbers for Monday's review" />
+
+          <FormControlLabel label="Also attach the dashboard as a PDF"
+            control={<Switch checked={form.attachPdf} onChange={(e) => set({ attachPdf: e.target.checked })} />} />
 
           {editing && (
             <FormControlLabel label="Report is on"

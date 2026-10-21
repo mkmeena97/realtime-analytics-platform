@@ -115,9 +115,10 @@ export default function ReportsPage() {
         setNotice(data.status === 'FAILED' ? `Not sent: ${data.error}`
           : action === 'test' ? `Test sent to ${user.email}.` : `Sent to ${data.recipientCount} people.`)
       } else if (action === 'toggle') {
-        const { dashboardId, frequency, time, dayOfWeek, dayOfMonth, timeZone, recipients, note, version } = report
+        const { dashboardId, frequency, time, dayOfWeek, dayOfMonth, timeZone, recipients, note, attachPdf, version } = report
         await api.put(`/reports/${report.id}`, {
-          dashboardId, frequency, time, dayOfWeek, dayOfMonth, timeZone, recipients, note, version, enabled: !report.enabled,
+          dashboardId, frequency, time, dayOfWeek, dayOfMonth, timeZone, recipients, note, attachPdf, version,
+          enabled: !report.enabled,
         })
         setNotice(report.enabled ? 'Report turned off.' : 'Report turned on.')
       } else if (action === 'delete') {

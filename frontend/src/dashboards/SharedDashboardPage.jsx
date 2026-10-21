@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { Link as RouterLink, useParams } from 'react-router-dom'
 import { Alert, Box, Chip, Link, Paper, Stack, Typography } from '@mui/material'
 import api from '../api/client.js'
+import { download } from '../api/download.js'
+import DownloadMenu, { dashboardDownloads } from '../common/DownloadMenu.jsx'
 import AppLayout from '../layout/AppLayout.jsx'
 import DashboardGrid from './DashboardGrid.jsx'
 import { Widget } from './DashboardPage.jsx'
@@ -38,6 +40,8 @@ export default function SharedDashboardPage() {
               <Stack direction="row" spacing={1} alignItems="center">
                 <Typography variant="h5" component="h1">{dashboard.name}</Typography>
                 <Chip size="small" label="Shared with you · view only" />
+                <Box sx={{ flexGrow: 1 }} />
+                <DownloadMenu items={dashboardDownloads(download, dashboard)} />
               </Stack>
               {dashboard.description && <Typography color="text.secondary">{dashboard.description}</Typography>}
             </Box>
