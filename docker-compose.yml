@@ -301,6 +301,7 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       DATASOURCE_SERVICE_URL: http://datasource-service:8066
       ANALYTICS_SERVICE_URL: http://analytics-service:8067
+      DASHBOARD_SERVICE_URL: http://dashboard-service:8068
       KEYCLOAK_INTERNAL_URL: http://keycloak:8180
       SMTP_HOST: ${SMTP_HOST_IN_DOCKER:-mailpit}
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost:3000}

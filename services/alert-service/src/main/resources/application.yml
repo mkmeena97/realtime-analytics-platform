@@ -93,6 +93,11 @@ app:
     url: ${DATASOURCE_SERVICE_URL:http://localhost:8066}
   analytics-service:
     url: ${ANALYTICS_SERVICE_URL:http://localhost:8067}
+  dashboard-service:
+    url: ${DASHBOARD_SERVICE_URL:http://localhost:8068}
+  reports:
+    # How often due reports are looked for.
+    poll-interval-ms: 30000
   service-auth:
     token-uri: ${KEYCLOAK_INTERNAL_URL:http://localhost:8180}/realms/${KEYCLOAK_REALM:analytics}/protocol/openid-connect/token
     client-id: analytics-services

@@ -21,6 +21,9 @@ RUN mvn -B -q -pl ${MODULE} -am package -DskipTests \
  && java -Djarmode=tools -jar /build/app.jar extract --layers --launcher --destination /build/extracted
 
 FROM eclipse-temurin:25-jre
+# Fonts, so the alert service can draw charts for report emails
+RUN apt-get update && apt-get install -y --no-install-recommends fontconfig fonts-dejavu-core \
+ && rm -rf /var/lib/apt/lists/*
 RUN groupadd --system app && useradd --system --gid app --uid 1001 app \
  && mkdir -p /data/storage && chown -R app:app /data
 WORKDIR /app

@@ -186,4 +186,17 @@ class SharingControllerTest {
                 .andExpect(jsonPath("$[0]").value("bob"));
         mvc.perform(get("/internal/sources/{id}/viewers", SALES).with(user("alice", "ADMIN"))).andExpect(status().isForbidden());
     }
+
+    @Test
+    void theAlertServiceCanLoadAnOwnersDashboardForAReport() throws Exception {
+        mvc.perform(get("/internal/dashboards/{id}", dashboardId).param("owner", "alice").with(user("svc", "SERVICE")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("Sales"))
+                .andExpect(jsonPath("$.charts[0].name").value("Total revenue"))
+                .andExpect(jsonPath("$.widgets", hasSize(1)));
+        mvc.perform(get("/internal/dashboards/{id}", dashboardId).param("owner", "bob").with(user("svc", "SERVICE")))
+                .andExpect(status().isNotFound());
+        mvc.perform(get("/internal/dashboards/{id}", dashboardId).param("owner", "alice").with(user("alice", "ADMIN")))
+                .andExpect(status().isForbidden());
+    }
 }
