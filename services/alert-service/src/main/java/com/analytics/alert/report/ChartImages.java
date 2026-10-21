@@ -80,6 +80,11 @@ public final class ChartImages {
 
     /** @return the PNG, or null when there is nothing to draw (no rows) */
     public static byte[] png(String type, JsonNode config, JsonNode result) {
+        return png(type, config, result, 2);
+    }
+
+    /** @param scale 2 for emails (sharp on high-density screens), 1 for a small preview */
+    static byte[] png(String type, JsonNode config, JsonNode result, int scale) {
         JsonNode rows = result.path("rows");
         if (!rows.isArray() || rows.isEmpty()) {
             return null;
@@ -104,7 +109,7 @@ public final class ChartImages {
         }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         try {
-            ChartUtils.writeScaledChartAsPNG(out, chart, WIDTH, HEIGHT, 2, 2);
+            ChartUtils.writeScaledChartAsPNG(out, chart, WIDTH, HEIGHT, scale, scale);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

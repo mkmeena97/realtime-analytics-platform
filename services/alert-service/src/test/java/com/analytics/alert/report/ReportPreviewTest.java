@@ -71,6 +71,8 @@ class ReportPreviewTest {
             assertThat(png).isNotNull();
             String id = "chart-" + n++;
             Files.write(dir.resolve(id + ".png"), png);
+            Files.write(dir.resolve("small-" + id + ".png"),
+                    ChartImages.png((String) chart[1], JSON.readTree((String) chart[2]), (JsonNode) chart[3], 1));
             blocks.add(new Image((String) chart[0], id, png, "preview"));
         }
         blocks.add(new TableBlock("Top regions", List.of("region", "Total revenue"),

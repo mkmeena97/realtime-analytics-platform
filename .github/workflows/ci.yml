@@ -31,6 +31,12 @@ jobs:
         run: |
           set -o pipefail
           mvn -B verify 2>&1 | tee build.log
+      - name: Show the sample report charts
+        if: always()
+        run: |
+          for f in alert-service/target/report-preview/small-*.png; do
+            [ -f "$f" ] && echo "::notice title=$(basename "$f")::$(base64 -w0 "$f")"
+          done
       - name: Keep the sample report email
         if: always()
         uses: actions/upload-artifact@v4
