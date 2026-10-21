@@ -31,6 +31,13 @@ jobs:
         run: |
           set -o pipefail
           mvn -B verify 2>&1 | tee build.log
+      - name: Keep the sample report email
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: report-preview
+          path: services/alert-service/target/report-preview
+          if-no-files-found: ignore
       - name: Report test counts
         if: always()
         run: |
