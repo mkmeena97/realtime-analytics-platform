@@ -8,6 +8,7 @@ import PageHeader from '../layout/PageHeader.jsx'
 import DataSourceList from '../datasources/DataSourceList.jsx'
 import UploadDialog from '../datasources/UploadDialog.jsx'
 import ApiSourceDialog from '../datasources/ApiSourceDialog.jsx'
+import WebhookDialog from '../datasources/WebhookDialog.jsx'
 import { useLiveEvents } from '../live/LiveContext.jsx'
 
 const POLL_MS = 2000
@@ -23,6 +24,7 @@ export default function DataSourcesPage() {
   const [uploadOpen, setUploadOpen] = useState(false)
   const [notice, setNotice] = useState('')
   const [apiDialog, setApiDialog] = useState(null) // { sourceId } while open
+  const [hookDialog, setHookDialog] = useState(null) // { source } while open; source null to create one
 
   const load = useCallback(() => {
     api.get('/datasources')
@@ -38,7 +40,7 @@ export default function DataSourcesPage() {
   })
 
   // While any file is still being processed, refresh the list until it is ready or failed.
-  const processing = sources?.some((s) => s.status === 'PENDING')
+  const processing = sources?.some((s) => s.status === 'PENDING' && s.type !== 'PUSH')
   useEffect(() => {
     if (!processing) return undefined
     const timer = setInterval(load, POLL_MS)
@@ -70,9 +72,10 @@ export default function DataSourcesPage() {
     <AppLayout>
       <PageHeader
         title="Data sources"
-        description="Files and APIs your charts are built from. Each one gets an overview dashboard as soon as it is ready."
+        description="Files, APIs and webhooks your charts are built from. Each one gets an overview dashboard as soon as it has data."
         actions={canEdit && (
           <>
+            <Button variant="outlined" onClick={() => setHookDialog({ source: null })}>Receive by webhook</Button>
             <Button variant="outlined" onClick={() => setApiDialog({ sourceId: null })}>Connect API</Button>
             <Button variant="contained" onClick={() => setUploadOpen(true)}>Upload file</Button>
           </>
@@ -87,11 +90,14 @@ export default function DataSourcesPage() {
                 No data sources yet. {canEdit ? 'Upload a file or connect an API to start.' : ''}
               </Typography>
             : <DataSourceList sources={sources} canEdit={canEdit} onChanged={load}
-                onEditApi={(source) => setApiDialog({ sourceId: source.id })} />
+                onEditApi={(source) => setApiDialog({ sourceId: source.id })}
+                onWebhook={(source) => setHookDialog({ source })} />
         )}
       </Paper>
       <ApiSourceDialog open={Boolean(apiDialog)} sourceId={apiDialog?.sourceId ?? null}
         onClose={() => setApiDialog(null)} onSaved={apiSaved} />
+      <WebhookDialog open={Boolean(hookDialog)} source={hookDialog?.source ?? null}
+        onClose={() => setHookDialog(null)} onChanged={load} />
       <UploadDialog open={uploadOpen} onClose={() => setUploadOpen(false)} onUploaded={uploaded} />
       <Snackbar open={Boolean(notice)} autoHideDuration={4000} onClose={() => setNotice('')} message={notice} />
     </AppLayout>

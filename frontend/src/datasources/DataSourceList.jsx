@@ -15,12 +15,18 @@ const visuallyHidden = { position: 'absolute', width: 1, height: 1, overflow: 'h
 const TYPE_LABELS = { CSV: 'CSV', EXCEL: 'Excel', JSON: 'JSON', DOCX: 'Word', MARKDOWN: 'Markdown', TEXT: 'Text' }
 
 function StatusChip({ source }) {
+  if (source.status === 'PENDING' && source.type === 'PUSH') {
+    return <Chip size="small" variant="outlined" label="Waiting for data" />
+  }
   if (source.status === 'PENDING') {
     return <Chip size="small" icon={<CircularProgress size={12} />} label={source.type === 'API' ? 'Connecting' : 'Processing'} />
   }
   if (source.status === 'FAILED') return <Chip size="small" color="error" variant="outlined" label="Failed" />
   if (source.type === 'API' && source.lastRefreshStatus === 'FAILED') {
     return <Chip size="small" color="warning" variant="outlined" label="Refresh failed" />
+  }
+  if (source.type === 'PUSH' && source.lastRefreshStatus === 'FAILED') {
+    return <Chip size="small" color="warning" variant="outlined" label="Last delivery failed" />
   }
   return <Chip size="small" color="success" variant="outlined" label="Ready" />
 }
@@ -30,11 +36,24 @@ function Detail({ source }) {
   if (source.status === 'FAILED') {
     return <Typography variant="body2" color="error">{source.errorMessage}</Typography>
   }
+  if (source.type === 'PUSH') {
+    return (
+      <>
+        <Typography variant="body2" color="text.secondary">
+          {source.pushMode === 'REPLACE' ? 'Keeps the latest delivery' : 'Adds each delivery'}
+          {source.lastPushAt ? `, last delivery ${timeAgo(source.lastPushAt)}` : ', no deliveries yet'}
+        </Typography>
+        {source.lastRefreshStatus === 'FAILED' && source.lastRefreshError && (
+          <Typography variant="body2" color="warning.main">{source.lastRefreshError}</Typography>
+        )}
+      </>
+    )
+  }
   if (source.type === 'API') {
     return (
       <>
         <Typography variant="body2" color="text.secondary">
-          Refreshes {intervalLabel(source.refreshIntervalSeconds)}
+          Refreshes {intervalLabel(source.refreshIntervalSeconds)}{source.hookEnabled ? ' and when told by webhook' : ''}
           {source.lastRefreshAt ? `, last checked ${timeAgo(source.lastRefreshAt)}` : ''}
         </Typography>
         {source.status === 'READY' && source.lastRefreshStatus === 'FAILED' && (
@@ -107,7 +126,7 @@ const CONFIRMATIONS = {
 }
 
 
-export default function DataSourceList({ sources, canEdit, onChanged, onEditApi = () => {} }) {
+export default function DataSourceList({ sources, canEdit, onChanged, onEditApi = () => {}, onWebhook = () => {} }) {
   const [menu, setMenu] = useState(null) // { anchor, source }
   const [confirm, setConfirm] = useState(null) // { kind, source }
   const [columnsOf, setColumnsOf] = useState(null)
@@ -171,7 +190,7 @@ export default function DataSourceList({ sources, canEdit, onChanged, onEditApi 
                   <Detail source={s} />
                 </TableCell>
                 <TableCell sx={{ display: { xs: 'none', md: 'table-cell' } }}>
-                  {s.type === 'API' ? 'API' : TYPE_LABELS[s.format] ?? s.format}
+                  {s.type === 'API' ? 'API' : s.type === 'PUSH' ? 'Webhook' : TYPE_LABELS[s.format] ?? s.format}
                 </TableCell>
                 <TableCell align="right" className="tabular">
                   {s.status === 'READY' && s.rowCount != null ? Number(s.rowCount).toLocaleString() : '—'}
@@ -216,6 +235,11 @@ export default function DataSourceList({ sources, canEdit, onChanged, onEditApi 
         )}
         {canEdit && menu?.source.type === 'API' && (
           <MenuItem onClick={() => { onEditApi(menu.source); setMenu(null) }}>Edit connection…</MenuItem>
+        )}
+        {canEdit && (menu?.source.type === 'API' || menu?.source.type === 'PUSH') && (
+          <MenuItem onClick={() => { onWebhook(menu.source); setMenu(null) }}>
+            {menu.source.type === 'PUSH' ? 'Webhook address and token…' : 'Refresh webhook…'}
+          </MenuItem>
         )}
         {menu?.source.originalAvailable && (
           <MenuItem component="a" href={`/api/datasources/${menu.source.id}/original`} onClick={() => setMenu(null)}>
