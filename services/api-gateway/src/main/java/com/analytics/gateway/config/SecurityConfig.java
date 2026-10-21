@@ -21,6 +21,10 @@ import org.springframework.security.web.server.authentication.RedirectServerAuth
 import org.springframework.security.web.server.authentication.RedirectServerAuthenticationSuccessHandler;
 import org.springframework.security.web.server.csrf.CookieServerCsrfTokenRepository;
 import org.springframework.security.web.server.csrf.CsrfToken;
+import org.springframework.security.web.server.csrf.CsrfWebFilter;
+import org.springframework.security.web.server.util.matcher.AndServerWebExchangeMatcher;
+import org.springframework.security.web.server.util.matcher.NegatedServerWebExchangeMatcher;
+import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatchers;
 import org.springframework.security.web.server.csrf.ServerCsrfTokenRequestAttributeHandler;
 import org.springframework.security.web.server.header.ReferrerPolicyServerHttpHeadersWriter;
 import org.springframework.web.server.WebFilter;
@@ -35,11 +39,16 @@ import reactor.core.publisher.Mono;
  *   <li>Cookie-based sessions need CSRF protection: the SPA echoes the XSRF-TOKEN cookie in the
  *       X-XSRF-TOKEN header on every state-changing request.</li>
  *   <li>API calls without a session get 401 (never a redirect), and the SPA starts the login itself.</li>
+ *   <li>Webhooks ({@code /api/hooks/**}) are called by other systems, not browsers: no login and no
+ *       CSRF token, because they carry their own secret token, which the data source service checks.</li>
  * </ul>
  */
 @Configuration
 @EnableWebFluxSecurity
 public class SecurityConfig {
+
+    /** Webhook deliveries from other systems. */
+    static final String HOOKS = "/api/hooks/**";
 
     @Bean
     SecurityWebFilterChain securityWebFilterChain(ServerHttpSecurity http,
@@ -57,6 +66,7 @@ public class SecurityConfig {
         http
                 .authorizeExchange(exchanges -> exchanges
                         .pathMatchers("/oauth2/**", "/login/oauth2/**", "/actuator/health", "/actuator/health/**").permitAll()
+                        .pathMatchers(HOOKS).permitAll()
                         .anyExchange().authenticated())
                 .oauth2Login(oauth -> oauth
                         .authorizationRequestResolver(authorizationRequestResolver)
@@ -65,6 +75,8 @@ public class SecurityConfig {
                 .logout(logout -> logout
                         .logoutSuccessHandler(new KeycloakLogoutSuccessHandler(properties.keycloak().endSessionEndpoint())))
                 .csrf(csrf -> csrf
+                        .requireCsrfProtectionMatcher(new AndServerWebExchangeMatcher(CsrfWebFilter.DEFAULT_CSRF_MATCHER,
+                                new NegatedServerWebExchangeMatcher(ServerWebExchangeMatchers.pathMatchers(HOOKS))))
                         .csrfTokenRepository(csrfRepository)
                         .csrfTokenRequestHandler(new ServerCsrfTokenRequestAttributeHandler()))
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusServerEntryPoint(HttpStatus.UNAUTHORIZED)))

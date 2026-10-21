@@ -22,7 +22,10 @@ import java.util.UUID;
 @Table(name = "data_sources")
 public class DataSource {
 
-    public enum Type { FILE, API }
+    public enum Type { FILE, API, PUSH }
+
+    /** PUSH sources: add each delivery to the data, or replace the data with the latest delivery. */
+    public enum PushMode { APPEND, REPLACE }
 
     public enum Status { PENDING, READY, FAILED }
 
@@ -108,6 +111,20 @@ public class DataSource {
     @Column(name = "consecutive_failures", nullable = false)
     private int consecutiveFailures;
 
+    /** Webhook token, SHA-256 hashed; null when the source has no webhook. */
+    @Column(name = "hook_token_hash", length = 64)
+    private String hookTokenHash;
+
+    @Column(name = "hook_token_hint", length = 8)
+    private String hookTokenHint;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "push_mode", length = 10)
+    private PushMode pushMode;
+
+    @Column(name = "last_push_at")
+    private Instant lastPushAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -148,6 +165,42 @@ public class DataSource {
         source.refreshIntervalSeconds = refreshIntervalSeconds;
         source.nextRefreshAt = source.createdAt;
         return source;
+    }
+
+    /** A new source that receives its data by webhook; it waits for the first delivery. */
+    public static DataSource pushSource(String ownerId, String name, PushMode mode) {
+        DataSource source = new DataSource(ownerId, name, Type.PUSH);
+        source.pushMode = Objects.requireNonNull(mode);
+        return source;
+    }
+
+    public void setHookToken(String hash, String hint) {
+        this.hookTokenHash = hash;
+        this.hookTokenHint = hint;
+        touch();
+    }
+
+    /**
+     * Deliveries were added to the data: the caller has stored the new data file and passes its
+     * columns and row count.
+     */
+    public void pushApplied(List<SourceColumn> detectedColumns, long rows, Instant now) {
+        markReady(detectedColumns, rows);
+        this.lastPushAt = now;
+        this.lastChangedAt = now;
+        this.lastRefreshAt = now;
+        this.lastRefreshStatus = RefreshStatus.CHANGED;
+        this.lastRefreshError = null;
+    }
+
+    /** Deliveries could not be added; the data stays as it was and the reason is shown. */
+    public void pushFailed(String message, Instant now) {
+        String shortMessage = message.length() > 500 ? message.substring(0, 500) : message;
+        this.lastPushAt = now;
+        this.lastRefreshAt = now;
+        this.lastRefreshStatus = RefreshStatus.FAILED;
+        this.lastRefreshError = shortMessage;
+        touch();
     }
 
     /** New connection settings: the next fetch starts from scratch and is due right away. */
@@ -258,6 +311,10 @@ public class DataSource {
     public Long getSizeBytes() { return sizeBytes; }
     public Long getRowCount() { return rowCount; }
     public boolean isKeepOriginal() { return keepOriginal; }
+    public String getHookTokenHash() { return hookTokenHash; }
+    public String getHookTokenHint() { return hookTokenHint; }
+    public PushMode getPushMode() { return pushMode; }
+    public Instant getLastPushAt() { return lastPushAt; }
     public String getErrorMessage() { return errorMessage; }
     public List<SourceColumn> getColumns() { return List.copyOf(columns); }
     public String getApiConfig() { return apiConfig; }

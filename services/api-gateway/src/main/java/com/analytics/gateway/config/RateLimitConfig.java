@@ -22,4 +22,10 @@ public class RateLimitConfig {
                         .map(address -> "ip:" + address))
                 .defaultIfEmpty("anonymous");
     }
+
+    /** Webhook deliveries are counted per webhook (the path names the source), whoever sends them. */
+    @Bean
+    KeyResolver hookKeyResolver() {
+        return exchange -> Mono.just("hook:" + exchange.getRequest().getPath().value());
+    }
 }

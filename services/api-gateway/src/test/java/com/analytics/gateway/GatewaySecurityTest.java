@@ -69,4 +69,14 @@ class GatewaySecurityTest {
                 .expectHeader().valueEquals("X-Content-Type-Options", "nosniff")
                 .expectHeader().exists("Content-Security-Policy");
     }
+
+    @Test
+    void webhooksNeedNoSessionOrCsrfTokenButOtherApiCallsStillDo() {
+        client.post().uri("/api/hooks/2f1d0f8e-1111-4222-8333-444455556666")
+                .header("X-Webhook-Token", "whk_test").bodyValue("{\"a\": 1}")
+                .exchange()
+                .expectStatus().value(status -> org.assertj.core.api.Assertions.assertThat(status).isNotIn(401, 403));
+        client.mutateWith(mockOidcLogin()).post().uri("/api/datasources/push").bodyValue("{}")
+                .exchange().expectStatus().isForbidden();
+    }
 }

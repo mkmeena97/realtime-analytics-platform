@@ -110,7 +110,9 @@ public class DataSourceController {
                                      String errorMessage, List<ColumnResponse> columns,
                                      Integer refreshIntervalSeconds, Instant lastRefreshAt, Instant nextRefreshAt,
                                      DataSource.RefreshStatus lastRefreshStatus, String lastRefreshError,
-                                     Instant lastChangedAt, Instant createdAt, Instant updatedAt) {
+                                     Instant lastChangedAt, Instant createdAt, Instant updatedAt,
+                                     boolean hookEnabled, String hookTokenHint, DataSource.PushMode pushMode,
+                                     Instant lastPushAt) {
 
         public static DataSourceResponse summary(DataSource s) {
             return of(s, null);
@@ -125,7 +127,8 @@ public class DataSourceController {
                     s.getOriginalFilename(), s.getSizeBytes(), s.getRowCount(), s.isKeepOriginal(),
                     s.isOriginalAvailable(), s.getErrorMessage(), columns, s.getRefreshIntervalSeconds(),
                     s.getLastRefreshAt(), s.getNextRefreshAt(), s.getLastRefreshStatus(), s.getLastRefreshError(),
-                    s.getLastChangedAt(), s.getCreatedAt(), s.getUpdatedAt());
+                    s.getLastChangedAt(), s.getCreatedAt(), s.getUpdatedAt(),
+                    s.getHookTokenHash() != null, s.getHookTokenHint(), s.getPushMode(), s.getLastPushAt());
         }
     }
 }

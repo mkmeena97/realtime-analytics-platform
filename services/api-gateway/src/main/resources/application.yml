@@ -47,6 +47,25 @@ spring:
             # Never pass the browser's session cookie on to internal services.
             - RemoveRequestHeader=Cookie
           routes:
+            # Webhooks: other systems push data or ask an API source to refresh. No session, no token
+            # relay; the delivery carries its own token. Limited in size and per webhook.
+            - id: webhooks
+              uri: ${DATASOURCE_SERVICE_URL:http://localhost:8066}
+              predicates:
+                - Path=/api/hooks/**
+                - Method=POST
+              filters:
+                - StripPrefix=1
+                - RemoveRequestHeader=Authorization
+                - name: RequestSize
+                  args:
+                    maxSize: 6MB
+                - name: RequestRateLimiter
+                  args:
+                    redis-rate-limiter.replenishRate: 10
+                    redis-rate-limiter.burstCapacity: 50
+                    redis-rate-limiter.requestedTokens: 1
+                    key-resolver: "#{@hookKeyResolver}"
             - id: datasource-service
               uri: ${DATASOURCE_SERVICE_URL:http://localhost:8066}
               predicates:

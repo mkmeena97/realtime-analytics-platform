@@ -90,34 +90,77 @@ public class ParquetConverter {
             if (rows > limits.maxRows()) {
                 throw new IngestionException("The file has more than " + limits.maxRows() + " rows.");
             }
-            List<String[]> described = describe(sql);
-            if (described.isEmpty()) {
-                throw new IngestionException("No columns were found in the file.");
-            }
-            if (described.size() > limits.maxColumns()) {
-                throw new IngestionException("The file has more than " + limits.maxColumns() + " columns.");
-            }
-
-            List<SourceColumn> columns = new ArrayList<>();
-            List<String> projections = new ArrayList<>();
-            for (String[] column : described) {
-                String name = column[0];
-                String duckType = column[1];
-                if (name.length() > MAX_COLUMN_NAME_LENGTH) {
-                    throw new IngestionException("A column name is longer than " + MAX_COLUMN_NAME_LENGTH + " characters.");
-                }
-                ColumnType type = mapType(duckType);
-                columns.add(new SourceColumn(name, type));
-                projections.add(projection(name, duckType, type));
-            }
-
-            sql.execute("COPY (SELECT " + String.join(", ", projections) + " FROM src) TO " + literal(output)
-                    + " (FORMAT PARQUET, COMPRESSION ZSTD)");
-            return new Result(columns, rows);
+            return write(sql, output, rows);
         } catch (SQLException e) {
             log.info("DuckDB could not convert a {} upload: {}", format, e.getMessage());
             throw new IngestionException(readFailureMessage(format), e);
         }
+    }
+
+    /**
+     * Adds webhook records to a source's data (or replaces it), keeping at most the configured
+     * number of rows: when there are more, the oldest are dropped. Columns are matched by name; a
+     * new field becomes a new column (empty in older rows), and values that no longer fit a
+     * column's type turn the column into text.
+     *
+     * @param existing the current data file, inside {@code workDir}; null to start from scratch
+     * @param records  a JSON array of record objects, inside {@code workDir}
+     */
+    public Result append(Path existing, Path records, Path workDir, Path output) throws IOException {
+        Path ndjson = workDir.resolve("incoming.ndjson");
+        JsonFlattener.toNdjson(records, ndjson, limits.maxRows());
+        try (Connection connection = DriverManager.getConnection("jdbc:duckdb:");
+             Statement sql = connection.createStatement()) {
+            configure(sql, workDir);
+            sql.execute("CREATE TABLE incoming AS SELECT * FROM read_json(" + literal(ndjson)
+                    + ", format = 'newline_delimited', sample_size = -1, maximum_object_size = 16777216)");
+            if (existing != null) {
+                sql.execute("CREATE TABLE src AS SELECT * FROM read_parquet(" + literal(existing)
+                        + ") UNION ALL BY NAME SELECT * FROM incoming");
+            } else {
+                sql.execute("ALTER TABLE incoming RENAME TO src");
+            }
+            long rows = count(sql);
+            if (rows > limits.maxRows()) {
+                sql.execute("CREATE TABLE newest AS SELECT * FROM src OFFSET " + (rows - limits.maxRows()));
+                sql.execute("DROP TABLE src");
+                sql.execute("ALTER TABLE newest RENAME TO src");
+                rows = limits.maxRows();
+            }
+            return write(sql, output, rows);
+        } catch (SQLException e) {
+            log.info("DuckDB could not add webhook records: {}", e.getMessage());
+            throw new IngestionException("The delivered records could not be added to the data. "
+                    + "Check that every record is an object and that fields keep the same kind of value.", e);
+        }
+    }
+
+    /** Detects the columns of table {@code src} and writes it to {@code output} as Parquet. */
+    private Result write(Statement sql, Path output, long rows) throws SQLException {
+        List<String[]> described = describe(sql);
+        if (described.isEmpty()) {
+            throw new IngestionException("No columns were found in the file.");
+        }
+        if (described.size() > limits.maxColumns()) {
+            throw new IngestionException("The file has more than " + limits.maxColumns() + " columns.");
+        }
+
+        List<SourceColumn> columns = new ArrayList<>();
+        List<String> projections = new ArrayList<>();
+        for (String[] column : described) {
+            String name = column[0];
+            String duckType = column[1];
+            if (name.length() > MAX_COLUMN_NAME_LENGTH) {
+                throw new IngestionException("A column name is longer than " + MAX_COLUMN_NAME_LENGTH + " characters.");
+            }
+            ColumnType type = mapType(duckType);
+            columns.add(new SourceColumn(name, type));
+            projections.add(projection(name, duckType, type));
+        }
+
+        sql.execute("COPY (SELECT " + String.join(", ", projections) + " FROM src) TO " + literal(output)
+                + " (FORMAT PARQUET, COMPRESSION ZSTD)");
+        return new Result(columns, rows);
     }
 
     private void configure(Statement sql, Path workDir) throws SQLException {

@@ -101,6 +101,18 @@ app:
     scheduler-enabled: true
     refresh-workers: ${API_SOURCES_REFRESH_WORKERS:2}
     lease: 5m
+  webhooks:
+    # One delivery: at most this many bytes and records.
+    max-bytes: ${WEBHOOK_MAX_BYTES:5242880}   # 5 MB
+    max-records: ${WEBHOOK_MAX_RECORDS:10000}
+    # Deliveries waiting per source before new ones are refused (429), e.g. while the data is rebuilt.
+    max-pending: 1000
+    # How often waiting deliveries are added to the data.
+    apply-interval-ms: ${WEBHOOK_APPLY_INTERVAL_MS:2000}
+    applier-enabled: true
+  security:
+    # Webhook deliveries carry their own secret token instead of a user's login.
+    public-paths: /hooks/**
   outbox:
     relay-enabled: true
     relay-interval-ms: 1000
