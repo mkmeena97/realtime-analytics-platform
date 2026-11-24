@@ -1,0 +1,19 @@
+name: lockfix
+on:
+  push:
+    branches: [tmp-lockfix]
+jobs:
+  fix:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+      - run: |
+          cd frontend
+          npm audit fix --package-lock-only --omit=dev || true
+          npm audit --omit=dev --audit-level=high || true
+          d=$(git diff -U1 package-lock.json)
+          d="${d//'%'/'%25'}"; d="${d//$'\n'/'%0A'}"
+          echo "::notice title=lockdiff::$d"
