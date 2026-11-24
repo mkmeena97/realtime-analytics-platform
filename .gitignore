@@ -27,3 +27,6 @@ Thumbs.db
 # Logs
 *.log
 logs/
+
+# Server backups (deploy/backup.sh)
+/backups/

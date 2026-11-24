@@ -87,5 +87,14 @@ jobs:
       - uses: actions/checkout@v5
       - name: Validate Docker Compose file
         run: cp .env.example .env && docker compose --profile app config --quiet
+      - name: Validate the production setup (Compose override, Caddy, Nginx, scripts)
+        run: |
+          echo "PUBLIC_HOST=203-0-113-10.sslip.io" >> .env
+          docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml --profile app config --quiet
+          docker run --rm -e PUBLIC_HOST=203-0-113-10.sslip.io -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2.10-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          docker run --rm --add-host api-gateway:127.0.0.1 -v "$PWD/frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
+            nginx:1.27-alpine nginx -t
+          for f in deploy/*.sh infra/keycloak/setup-realm.sh; do bash -n "$f"; done
       - name: Validate Keycloak realm JSON
         run: python3 -m json.tool infra/keycloak/analytics-realm.json > /dev/null

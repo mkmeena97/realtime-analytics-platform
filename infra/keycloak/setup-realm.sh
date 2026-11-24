@@ -59,4 +59,16 @@ $KC update "clients/$ID" -r "$REALM" -s "secret=$KEYCLOAK_SERVICE_CLIENT_SECRET"
 $KC add-roles -r "$REALM" --uusername "service-account-$CLIENT" --rolename SERVICE
 $KC add-roles -r "$REALM" --uusername "service-account-$CLIENT" --cclientid realm-management --rolename view-users
 
+# On a server: accept logins and logouts coming back to the public https address only.
+PUBLIC_URL="${APP_PUBLIC_URL:-}"
+if [[ "$PUBLIC_URL" == https://* ]]; then
+  PUBLIC_URL="${PUBLIC_URL%/}"
+  GATEWAY_ID=$($KC get clients -r "$REALM" -q clientId=analytics-gateway --fields id --format csv --noquotes)
+  $KC update "clients/$GATEWAY_ID" -r "$REALM" \
+    -s "redirectUris=[\"$PUBLIC_URL/login/oauth2/code/keycloak\"]" \
+    -s "webOrigins=[\"$PUBLIC_URL\"]" \
+    -s "attributes.\"post.logout.redirect.uris\"=$PUBLIC_URL/"
+  echo "Logins return to $PUBLIC_URL"
+fi
+
 echo "Keycloak realm $REALM is up to date"

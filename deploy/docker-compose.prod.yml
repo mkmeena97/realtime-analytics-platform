@@ -1,0 +1,91 @@
+# Production on one server, added on top of the main docker-compose.yml:
+#
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml --profile app up -d --build
+#
+# (deploy/deploy.sh runs exactly this.) What changes compared with local use:
+#   - Caddy is the only thing reachable from the internet (ports 80 and 443). It gets an HTTPS
+#     certificate from Let's Encrypt by itself and sends the login pages to Keycloak and everything
+#     else to the app.
+#   - Every other port stays bound to 127.0.0.1 on the server, as in local use, so Keycloak's admin
+#     console, Grafana and the Mailpit inbox are reached only through an SSH tunnel.
+#   - Keycloak runs in production mode with the public address; memory is capped per container.
+
+services:
+
+  caddy:
+    image: caddy:2.10-alpine
+    profiles: ["app"]
+    restart: unless-stopped
+    environment:
+      PUBLIC_HOST: ${PUBLIC_HOST:?Set PUBLIC_HOST in .env (deploy/make-env.sh does this)}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data       # certificates: keep this volume, or Let's Encrypt limits may be hit
+      - caddy-config:/config
+    depends_on:
+      - frontend
+      - keycloak
+    mem_limit: 256m
+
+  kafka:
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx768m"
+    mem_limit: 1280m
+
+  redis:
+    mem_limit: 640m
+
+  postgres:
+    mem_limit: 1536m
+
+  keycloak:
+    # Production mode: HTTP inside Docker only, behind Caddy, which adds X-Forwarded-* headers.
+    command: ["start", "--import-realm", "--http-enabled=true", "--http-port=8180", "--proxy-headers=xforwarded"]
+    environment:
+      KC_HOSTNAME: https://${PUBLIC_HOST}
+      # The admin console is opened through an SSH tunnel at http://localhost:8180/admin.
+      KC_HOSTNAME_ADMIN: http://localhost:8180
+      JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=70"
+    mem_limit: 1280m
+
+  keycloak-setup:
+    environment:
+      # Lets the realm accept logins and logouts coming back to the public address.
+      APP_PUBLIC_URL: https://${PUBLIC_HOST}
+
+  observability:
+    mem_limit: 2g
+
+  mailpit:
+    mem_limit: 128m
+
+  api-gateway:
+    mem_limit: 768m
+
+  datasource-service:
+    mem_limit: 1536m
+
+  analytics-service:
+    environment:
+      QUERY_DUCKDB_MEMORY: 1GB
+    mem_limit: 2g
+
+  dashboard-service:
+    mem_limit: 768m
+
+  realtime-service:
+    mem_limit: 640m
+
+  alert-service:
+    mem_limit: 1g
+
+  frontend:
+    mem_limit: 128m
+
+volumes:
+  caddy-data:
+  caddy-config:

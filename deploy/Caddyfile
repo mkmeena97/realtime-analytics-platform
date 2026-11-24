@@ -1,0 +1,27 @@
+# The public entrance. Caddy gets and renews the HTTPS certificate for PUBLIC_HOST by itself.
+{$PUBLIC_HOST} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# Login, logout and account pages are served by Keycloak.
+	@keycloak path /realms/* /resources/*
+	handle @keycloak {
+		reverse_proxy keycloak:8180
+	}
+
+	# The Keycloak admin console is never public (use an SSH tunnel, see deploy/README.md).
+	@admin path /admin /admin/*
+	handle @admin {
+		respond "Not found" 404
+	}
+
+	# Everything else: the app, its API and live updates (Nginx in the frontend container
+	# passes /api, login and the WebSocket on to the API Gateway).
+	handle {
+		reverse_proxy frontend:80
+	}
+}
