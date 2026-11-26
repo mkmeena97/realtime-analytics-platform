@@ -93,7 +93,10 @@ jobs:
           docker compose -f docker-compose.yml -f deploy/docker-compose.prod.yml --profile app config --quiet
           docker run --rm -e PUBLIC_HOST=203-0-113-10.sslip.io -v "$PWD/deploy/Caddyfile:/etc/caddy/Caddyfile:ro" \
             caddy:2.10-alpine caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
-          docker run --rm --add-host api-gateway:127.0.0.1 -v "$PWD/frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
+          PUBLIC_URL=https://example.trycloudflare.com \
+            docker compose -f docker-compose.yml -f deploy/docker-compose.public.yml --profile app config --quiet
+          pwsh -NoProfile -Command '$e = $null; $null = [System.Management.Automation.Language.Parser]::ParseFile("scripts/windows/start-public.ps1", [ref]$null, [ref]$e); if ($e) { $e; exit 1 }'
+          docker run --rm --add-host api-gateway:127.0.0.1 --add-host keycloak:127.0.0.1 -v "$PWD/frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro" \
             nginx:1.27-alpine nginx -t
           for f in deploy/*.sh infra/keycloak/setup-realm.sh; do bash -n "$f"; done
       - name: Validate Keycloak realm JSON

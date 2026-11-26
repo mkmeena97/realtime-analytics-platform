@@ -1,0 +1,58 @@
+# Publishing the platform from this computer through a Cloudflare Tunnel, added on top of the main
+# docker-compose.yml. start-public.bat sets PUBLIC_URL to the tunnel's https address and runs:
+#
+#   docker compose -f docker-compose.yml -f deploy/docker-compose.public.yml --profile app up -d --build
+#
+# Everything runs in Docker (no dev windows). Cloudflare handles HTTPS; the tunnel reaches the app on
+# http://localhost:3000, where Nginx serves the app, the API and Keycloak's login pages.
+
+x-public-url: &public-url
+  KEYCLOAK_PUBLIC_URL: ${PUBLIC_URL:?Run start-public.bat, which sets PUBLIC_URL to the tunnel address}
+
+services:
+
+  keycloak:
+    environment:
+      KC_HOSTNAME: ${PUBLIC_URL}
+      KC_PROXY_HEADERS: xforwarded
+      # The admin console stays on this computer only: http://localhost:8180/admin
+      KC_HOSTNAME_ADMIN: http://localhost:8180
+
+  keycloak-setup:
+    environment:
+      APP_PUBLIC_URL: ${PUBLIC_URL}
+
+  api-gateway:
+    environment:
+      <<: *public-url
+      APP_ALLOWED_ORIGINS: ${PUBLIC_URL},http://localhost:3000
+      SESSION_COOKIE_SECURE: "true"
+      # Logins always return to the public https address, whatever headers the tunnel passes on.
+      SPRING_SECURITY_OAUTH2_CLIENT_REGISTRATION_KEYCLOAK_REDIRECTURI: ${PUBLIC_URL}/login/oauth2/code/keycloak
+
+  realtime-service:
+    environment:
+      <<: *public-url
+      APP_ALLOWED_ORIGINS: ${PUBLIC_URL},http://localhost:3000
+
+  datasource-service:
+    environment:
+      <<: *public-url
+    volumes:
+      # The same data files as when running with dev-start.bat
+      - ${ANALYTICS_STORAGE:-./storage}:/data/storage
+
+  analytics-service:
+    environment:
+      <<: *public-url
+    volumes:
+      - ${ANALYTICS_STORAGE:-./storage}:/data/storage:ro
+
+  dashboard-service:
+    environment:
+      <<: *public-url
+
+  alert-service:
+    environment:
+      <<: *public-url
+      APP_PUBLIC_URL: ${PUBLIC_URL}

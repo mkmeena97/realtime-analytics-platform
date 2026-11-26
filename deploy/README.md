@@ -1,3 +1,36 @@
+# Publishing the platform
+
+Two ways, both free:
+
+- **From your own Windows PC through a Cloudflare Tunnel** (below): no account, card, router or
+  firewall changes. Online while the PC is on; the address changes each time you start it.
+- **On a cloud server** (further down): always online, with a fixed address.
+
+## From your own PC (Cloudflare Tunnel)
+
+Needs Docker Desktop running and a filled-in `.env` (the same one `dev-start.bat` uses).
+
+1. If the platform is running from `dev-start.bat`, stop it with `dev-stop.bat` (both use the same ports).
+2. Double-click **`start-public.bat`**. It installs `cloudflared` the first time (with winget), opens a
+   tunnel, starts everything in Docker with the tunnel's address, and opens the site. The first start
+   builds all images and takes 10-20 minutes; later starts take about two.
+3. Share the `https://....trycloudflare.com` address it prints. Sign in with your usual users.
+4. Stop with **`stop-public.bat`**. Data stays: the same databases and data files as `dev-start.bat`.
+
+How it works: `cloudflared` keeps an outgoing connection to Cloudflare, which gives a random
+https address and forwards visitors through that connection to `http://localhost:3000` on this PC.
+There, Nginx serves the app, passes `/api` to the API Gateway and Keycloak's login pages
+(`/realms`, `/resources`) to Keycloak. `deploy/docker-compose.public.yml` gives Keycloak, the
+gateway and the services the tunnel's address, so logins, cookies, live updates and email links use it.
+
+Good to know:
+
+- Keep the PC awake (Settings → System → Power → sleep: Never when plugged in). If it sleeps, the
+  site is offline until it wakes up; after a restart, run `start-public.bat` again (new address).
+- Quick tunnels are meant for testing and demos and have no uptime guarantee. For a fixed address,
+  add a domain to a free Cloudflare account and use a named tunnel instead.
+- Keycloak's admin console, Grafana and Mailpit stay on this PC only (localhost:8180, 3001, 8025).
+
 # Deploying on a free server (Oracle Cloud)
 
 The whole platform runs on one server with Docker Compose. Oracle Cloud's **Always Free** tier has

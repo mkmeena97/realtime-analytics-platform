@@ -59,16 +59,23 @@ $KC update "clients/$ID" -r "$REALM" -s "secret=$KEYCLOAK_SERVICE_CLIENT_SECRET"
 $KC add-roles -r "$REALM" --uusername "service-account-$CLIENT" --rolename SERVICE
 $KC add-roles -r "$REALM" --uusername "service-account-$CLIENT" --cclientid realm-management --rolename view-users
 
-# On a server: accept logins and logouts coming back to the public https address only.
+# Where logins and logouts may return: the local addresses, plus the public https address when the
+# platform is published (a server, or a Cloudflare Tunnel from this computer).
 PUBLIC_URL="${APP_PUBLIC_URL:-}"
+PUBLIC_URL="${PUBLIC_URL%/}"
+REDIRECTS='"http://localhost:5173/login/oauth2/code/keycloak","http://localhost:3000/login/oauth2/code/keycloak"'
+ORIGINS='"+"'
+LOGOUTS="http://localhost:5173/##http://localhost:3000/"
 if [[ "$PUBLIC_URL" == https://* ]]; then
-  PUBLIC_URL="${PUBLIC_URL%/}"
-  GATEWAY_ID=$($KC get clients -r "$REALM" -q clientId=analytics-gateway --fields id --format csv --noquotes)
-  $KC update "clients/$GATEWAY_ID" -r "$REALM" \
-    -s "redirectUris=[\"$PUBLIC_URL/login/oauth2/code/keycloak\"]" \
-    -s "webOrigins=[\"$PUBLIC_URL\"]" \
-    -s "attributes.\"post.logout.redirect.uris\"=$PUBLIC_URL/"
-  echo "Logins return to $PUBLIC_URL"
+  REDIRECTS="$REDIRECTS,\"$PUBLIC_URL/login/oauth2/code/keycloak\""
+  ORIGINS="$ORIGINS,\"$PUBLIC_URL\""
+  LOGOUTS="$LOGOUTS##$PUBLIC_URL/"
 fi
+GATEWAY_ID=$($KC get clients -r "$REALM" -q clientId=analytics-gateway --fields id --format csv --noquotes)
+$KC update "clients/$GATEWAY_ID" -r "$REALM" \
+  -s "redirectUris=[$REDIRECTS]" \
+  -s "webOrigins=[$ORIGINS]" \
+  -s "attributes.\"post.logout.redirect.uris\"=$LOGOUTS"
+echo "Logins may return to: $REDIRECTS"
 
 echo "Keycloak realm $REALM is up to date"

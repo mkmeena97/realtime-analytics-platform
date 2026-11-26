@@ -116,9 +116,14 @@ Then open <http://localhost:3000>.
 `docker compose down -v` deletes all local data, including Keycloak users. The databases and the
 Keycloak realm are created again on the next `docker compose up -d`.
 
-## Deploying to a server
+## Publishing it
 
-[deploy/README.md](deploy/README.md) walks through running the platform on one free Oracle Cloud
+**From this PC, free:** double-click `start-public.bat`. It publishes the platform at a public
+`https://....trycloudflare.com` address through a Cloudflare quick tunnel (no account, card, router or
+firewall changes) while the PC is on; `stop-public.bat` stops it. Details in
+[deploy/README.md](deploy/README.md).
+
+**On a server:** [deploy/README.md](deploy/README.md) also walks through running the platform on one free Oracle Cloud
 server: Docker Compose with `deploy/docker-compose.prod.yml` on top, Caddy in front for automatic
 HTTPS (a free `sslip.io` address when there is no domain), Keycloak in production mode, and scripts
 to set up the server (`server-setup.sh`), write strong settings (`make-env.sh`), update
